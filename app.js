@@ -1167,6 +1167,55 @@ function bootBahga() {
     });
   })();
 
+  /* ================================================================ save box */
+  var saveSheet = $('#saveSheet');
+  function savedLines() { if (!store.d.saved) store.d.saved = []; return store.d.saved; }
+  function renderSave() {
+    var list = $('#saveList'); list.innerHTML = '';
+    var arr = savedLines();
+    if (!arr.length) {
+      list.innerHTML = '<div class="emptyNote">لسه مفيش أسطر محفوظة. دوسي "احفظي السطر" على السطر اللي يعجبك.</div>';
+    } else {
+      arr.forEach(function (item, i) {
+        var row = document.createElement('div'); row.className = 'savedRow';
+        var t = document.createElement('div'); t.className = 'savedTxt'; t.textContent = item.t;
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'savedDel';
+        b.textContent = '✕'; b.setAttribute('aria-label', 'امسحي');
+        b.addEventListener('click', function () { arr.splice(i, 1); store.save(); renderSave(); });
+        row.appendChild(b); row.appendChild(t); list.appendChild(row);
+      });
+    }
+    var pl = $('#savePlants'); pl.innerHTML = '';
+    var any = false;
+    for (var i = 0; i < plots.length; i++) {
+      var rec = store.d.plots[plots[i].id];
+      if (!rec || !rec.seed) continue;
+      any = true;
+      var seed = null;
+      for (var k = 0; k < SEEDS.length; k++) if (SEEDS[k].id === rec.seed) seed = SEEDS[k];
+      var st = stageOf(growthNow(rec));
+      var row2 = document.createElement('div'); row2.className = 'plantRow';
+      row2.innerHTML = '<span>' + (seed ? seed.name : rec.seed) + '</span><span>' + STAGE_NAME[st] + '</span>';
+      pl.appendChild(row2);
+    }
+    if (!any) pl.innerHTML = '<div class="emptyNote">لسه مغروش حاجة. روحي لأرض فاضية، احفري واغرسي بذرة.</div>';
+  }
+  function openSave() { renderSave(); saveSheet.classList.add('on'); }
+  function closeSave() { saveSheet.classList.remove('on'); }
+  $('#closeSave').addEventListener('click', closeSave);
+  $('#boxBtn').addEventListener('click', function () {
+    if (saveSheet.classList.contains('on')) closeSave(); else openSave();
+  });
+  $('#saveLine').addEventListener('click', function () {
+    var txt = LINES[lineIdx % LINES.length];
+    var arr = savedLines(), found = -1;
+    for (var i = 0; i < arr.length; i++) if (arr[i].t === txt) found = i;
+    var btn = $('#saveLine');
+    if (found >= 0) { btn.textContent = 'محفوظ ✓'; }
+    else { arr.push({ t: txt, i: lineIdx, at: Date.now() }); store.save(); btn.textContent = 'اتحفظ ✓'; }
+    setTimeout(function () { btn.textContent = 'احفظي السطر'; }, 1700);
+  });
+
   function openSeeds() { seedSheet.classList.add('on'); updateSeedNote(); }
   function closeSeeds() { seedSheet.classList.remove('on'); }
   $('#closeSeeds').addEventListener('click', closeSeeds);
@@ -1325,8 +1374,9 @@ function bootBahga() {
     if (e.pointerId === lookId) {
       var dx = e.clientX - lookLast.x, dy = e.clientY - lookLast.y;
       lookLast.x = e.clientX; lookLast.y = e.clientY;
-      view.yaw -= dx * 0.0062;
-      view.pitch = clamp(view.pitch - dy * 0.0048, -1.15, 0.80);
+      if (Math.abs(dx) + Math.abs(dy) < 1.6) return;          /* dead zone: a tap must not jitter the view */
+      view.yaw -= dx * 0.0124;
+      view.pitch = clamp(view.pitch - dy * 0.0096, -1.15, 0.80);
     } else if (e.pointerId === stickId) {
       var vx = e.clientX - stickOrigin.x, vy = e.clientY - stickOrigin.y;
       var len = Math.hypot(vx, vy), max = 42;
@@ -1388,8 +1438,10 @@ function bootBahga() {
     if (keys['a'] || keys['arrowleft']) side -= 1;
     if (keys['d'] || keys['arrowright']) side += 1;
     if (stickId !== null) {
-      fwd += -stickVec.y;
-      view.yaw -= stickVec.x * dt * 2.0;
+      var sx = Math.abs(stickVec.x) < 0.14 ? 0 : stickVec.x;
+      var sy = Math.abs(stickVec.y) < 0.14 ? 0 : stickVec.y;
+      fwd += -sy;
+      view.yaw -= sx * dt * 2.4;
     }
     var mag = Math.hypot(fwd, side);
     if (mag > 1) { fwd /= mag; side /= mag; mag = 1; }
@@ -1802,4 +1854,17 @@ function bootBahga() {
 }
 
 /* let the entry gate paint before the heavy WebGL build blocks the main thread */
-requestAnimationFrame(function () { requestAnimationFrame(bootBahga); });
+function setNote(t) { var n = document.getElementById('loadnote'); if (n) n.textContent = t; }
+function startEngine() {
+  setNote('بنجهّز الحديقة… ٢٠٪');
+  var sc = document.createElement('script');
+  sc.src = 'three.min.js?v=20';
+  sc.onload = function () {
+    setNote('بنجهّز الحديقة… ٦٥٪');
+    requestAnimationFrame(function () { requestAnimationFrame(bootBahga); });
+  };
+  sc.onerror = function () { setNote('مش قادر أحمّل الحديقة. جربي تعملي تحديث للصفحة.'); };
+  document.body.appendChild(sc);
+}
+if (document.readyState === 'complete') startEngine();
+else window.addEventListener('load', startEngine);
