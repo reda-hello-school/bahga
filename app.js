@@ -1840,13 +1840,14 @@ function bootBahga() {
     var rec = plotRecord(activePlot.id);
     if (act === 'dig') {
       playDig(activePlot);
+      /* beats: trowel rises + 3 swings (0-1200ms), soil lifts with the first swing, bed changes after the last swing, bag opens after the bed */
       setTimeout(function () {
         rec.dug = true;
         store.save();
         applyPlotLook(activePlot);
         updatePrompt(true);
-        openSeeds();
-      }, 820);
+      }, 1280);
+      setTimeout(function () { openSeeds(); }, 1620);
     } else if (act === 'plant') {
       openSeeds();
     } else if (act === 'water') {
