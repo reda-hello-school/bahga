@@ -9,6 +9,11 @@ function bootBahga() {
   }
   window.addEventListener('error', function (e) { fail('JS: ' + (e.message || '') + ' @' + (e.lineno || '')); });
   window.addEventListener('unhandledrejection', function (e) { fail('PR: ' + ((e.reason && e.reason.message) || e.reason)); });
+  /* play() returns a promise; try/catch does not catch its rejection, and an unhandled
+     one used to surface as a red banner. Swallow the refusal quietly. */
+  function safePlay(el) {
+    try { var pr = el.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { }
+  }
 
   var TAU = Math.PI * 2;
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -1018,7 +1023,7 @@ function bootBahga() {
     t.anisotropy = 4;
     if (location.search.indexOf('nomip') >= 0) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }
     var AT = (function(){ var mm = location.search.match(/[?&]at=([0-9.]+)/); return mm ? parseFloat(mm[1]) : 0.22; })();
-    var ATH = (function(){ var mm = location.search.match(/[?&]ath=([0-9.]+)/); return mm ? parseFloat(mm[1]) : 0.35; })();
+    var ATH = (function(){ var mm = location.search.match(/[?&]ath=([0-9.]+)/); return mm ? parseFloat(mm[1]) : 0.22; })();
     var m = new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: ATH, side: THREE.DoubleSide });
     /* LAB: engine-side depth tint - pull toward the live fog colour and drop saturation with distance */
     m.onBeforeCompile = function (sh) {
@@ -2395,7 +2400,7 @@ function bootBahga() {
     var el = document.getElementById('digTool');
     /* the sound must not depend on the gate having initialised audio */
     if (!digEl) { try { digEl = new Audio('audio/dig.mp3'); digEl.preload = 'auto'; digEl.volume = 0.9; } catch (e) {} }
-    if (digEl && audioOn) { try { digEl.currentTime = 0; digEl.play(); } catch (e) {} }
+    if (digEl && audioOn) { try { digEl.currentTime = 0; safePlay(digEl); } catch (e) {} }
     spawnDirt(p);
     if (el) {
       el.classList.add('on');
@@ -3006,7 +3011,7 @@ function bootBahga() {
     if (!a) {
       try { a = new Audio('audio/sfx-' + name + '.mp3'); a.preload = 'auto'; sfxEls[name] = a; } catch (e) { return; }
     }
-    try { a.pause(); a.currentTime = 0; a.volume = vol || 0.5; a.play(); } catch (e) {}
+    try { a.pause(); a.currentTime = 0; a.volume = vol || 0.5; safePlay(a); } catch (e) {}
   }
   var CHORDS = [
     [261.63, 329.63, 392.00, 493.88],
@@ -3044,8 +3049,8 @@ function bootBahga() {
       birdsDay.loop = true; birdsDay.preload = 'auto'; birdsDay.volume = 0;
       birdsNight = new Audio('audio/birds-night.mp3');
       birdsNight.loop = true; birdsNight.preload = 'auto'; birdsNight.volume = 0;
-      try { birdsDay.play(); } catch (e) {}
-      try { birdsNight.play(); } catch (e) {}
+      try { safePlay(birdsDay); } catch (e) {}
+      try { safePlay(birdsNight); } catch (e) {}
     }
     if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
     var AC = window.AudioContext || window.webkitAudioContext;
@@ -3113,7 +3118,7 @@ function bootBahga() {
     Object.keys(ambEls).forEach(function (k) {
       var a = ambEls[k];
       var target = (k === want && audioOn) ? 0.34 : 0;
-      if (target > 0 && a.paused) { try { a.play(); } catch (e) {} }
+      if (target > 0 && a.paused) { try { safePlay(a); } catch (e) {} }
       var step = function () {
         var v = a.volume;
         var nv = v + (target - v) * 0.08;
@@ -3136,7 +3141,7 @@ function bootBahga() {
     var nWant = (audioOn && !rainy && !isDay) ? 0.18 : 0;
     [[birdsDay, dWant], [birdsNight, nWant]].forEach(function (pair) {
       var a = pair[0], t = pair[1];
-      if (t > 0 && a.paused) { try { a.play(); } catch (e) {} }
+      if (t > 0 && a.paused) { try { safePlay(a); } catch (e) {} }
       var fade = function () {
         var nv = a.volume + (t - a.volume) * 0.07;
         a.volume = clamp(nv, 0, 1);
@@ -3187,7 +3192,7 @@ function bootBahga() {
           stepEl.currentTime = 0;
           stepEl.playbackRate = 0.90 + Math.random() * 0.20;
           stepEl.volume = 0.20 + Math.random() * 0.12;
-          stepEl.play();
+          safePlay(stepEl);
         } catch (e) {}
       }
     } else if (view.moving <= 0.02) {
