@@ -2852,7 +2852,13 @@ function bootBahga() {
 
   var lineIdx = 0;
   fetch('lines365.json?v=9').then(function (r) { return r.json(); }).then(function (j) {
-    if (Array.isArray(j) && j.length > 20) { LINES = j; lineIdx = (window.__forceLine !== undefined ? window.__forceLine : dayOfYear()) % j.length; showLine(); }
+    if (Array.isArray(j) && j.length > 20) {
+      LINES = j;
+      /* the index must never be able to stop the line being written */
+      try { lineIdx = (window.__forceLine !== undefined ? window.__forceLine : dayOfYear()) % j.length; } catch (e) { lineIdx = 0; }
+      if (typeof lineIdx !== 'number' || !isFinite(lineIdx)) lineIdx = 0;
+      showLine();
+    }
   }).catch(function () { });
   /* a stored null is not a value: fall back to the day's line rather than trusting it */
   if (typeof store.d.lineIdx === 'number' && isFinite(store.d.lineIdx)) lineIdx = store.d.lineIdx;
@@ -3328,6 +3334,9 @@ function bootBahga() {
   loadWeather();
   setInterval(loadWeather, 900000);
   showLine();
+  /* the card must not depend on boot order: write the line again once the world settles */
+  setTimeout(showLine, 1200);
+  setTimeout(showLine, 4000);
   window.__lines = function () { var L = activeList(); return { mode: lineMode, len: (L && L.length) || 0, idx: lineIdx, text: ($('#line') || {}).textContent }; };
   window.__debug = { scene: scene, renderer: renderer, view: view, camera: (typeof camera !== 'undefined' ? camera : null) };
   if (location.search.indexOf('dbg2') >= 0) {
