@@ -528,49 +528,42 @@ function bootBahga() {
 
   /* ---------------------------------------------------------------- grass blades */
   (function () {
+    var tex = new THREE.TextureLoader().load('tex/grassblade.png');
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
     var pos = [], nor = [], col = [], uvs = [], stiff = [];
-    var tufts = 9200;
-    var cBase = new THREE.Color('#6a8c47'), cTip = new THREE.Color('#bcd48c');
-    for (var t = 0; t < tufts; t++) {
+    var clumps = 6800;
+    var cBase = new THREE.Color('#7d9a55'), cTip = new THREE.Color('#e8f2cf');
+    for (var t = 0; t < clumps; t++) {
       var ang = rnd(0, TAU), rad = Math.sqrt(Math.random()) * 13.5;
       var bx = Math.cos(ang) * rad, bz = Math.sin(ang) * rad;
       if (pondDepth(bx, bz) > 0.12) continue;
-      if (nearBed(bx, bz, 0.86)) continue;
-      var blades = rndi(4, 6);
-      for (var b = 0; b < blades; b++) {
-        var ox = bx + rnd(-0.22, 0.22), oz = bz + rnd(-0.22, 0.22);
-        var gy = surface(ox, oz);
-        var h = rnd(0.07, 0.19), w = rnd(0.018, 0.032);
-        var la = rnd(0, TAU), lean = rnd(0.05, 0.28);
-        var tint = rnd(0.82, 1.18);
-        var segs = 3;
-        var ring = [];
-        for (var i = 0; i <= segs; i++) {
-          var tt = i / segs;
-          var y = gy + h * tt;
-          var off = lean * tt * tt;
-          var cx = ox + Math.cos(la) * off, cz = oz + Math.sin(la) * off;
-          var hw = w * (1 - tt * 0.88);
-          var px = Math.cos(la + Math.PI / 2) * hw, pz = Math.sin(la + Math.PI / 2) * hw;
-          ring.push([cx - px, y, cz - pz, cx + px, y, cz + pz, tt]);
-        }
-        for (var i2 = 0; i2 < segs; i2++) {
-          var r0 = ring[i2], r1 = ring[i2 + 1];
-          var quad = [
-            [r0[0], r0[1], r0[2], r0[6]], [r0[3], r0[4], r0[5], r0[6]],
-            [r1[0], r1[1], r1[2], r1[6]], [r1[3], r1[4], r1[5], r1[6]]
-          ];
-          var order = [0, 1, 2, 1, 3, 2];
-          for (var q = 0; q < 6; q++) {
-            var v = quad[order[q]];
-            pos.push(v[0], v[1], v[2]);
-            var nn = new THREE.Vector3(Math.cos(la) * 0.35, 1, Math.sin(la) * 0.35).normalize();
-            nor.push(nn.x, nn.y, nn.z);
-            var c = cBase.clone().lerp(cTip, v[3]);
-            col.push(c.r * tint, c.g * tint, c.b * tint);
-            uvs.push(0, v[3]);
-            stiff.push(v[3]);
-          }
+      if (nearBed(bx, bz, 0.92)) continue;
+      var gy = surface(bx, bz) - 0.02;
+      var w = rnd(0.24, 0.44), h = w * rnd(0.85, 1.45);
+      var tint = rnd(0.76, 1.14);
+      var base = rnd(0, TAU);
+      for (var c = 0; c < 3; c++) {
+        var a = base + c * (Math.PI / 3) + rnd(-0.15, 0.15);
+        var dx = Math.cos(a) * w * 0.5, dz = Math.sin(a) * w * 0.5;
+        var lx = rnd(-0.07, 0.07), lz = rnd(-0.07, 0.07);
+        var nn = new THREE.Vector3(-Math.sin(a) * 0.28, 1, Math.cos(a) * 0.28).normalize();
+        var quad = [
+          [bx - dx, gy, bz - dz, 0, 0],
+          [bx + dx, gy, bz + dz, 1, 0],
+          [bx - dx + lx, gy + h, bz - dz + lz, 0, 1],
+          [bx + dx, gy, bz + dz, 1, 0],
+          [bx + dx + lx, gy + h, bz + dz + lz, 1, 1],
+          [bx - dx + lx, gy + h, bz - dz + lz, 0, 1]
+        ];
+        for (var q = 0; q < 6; q++) {
+          var v = quad[q];
+          pos.push(v[0], v[1], v[2]);
+          nor.push(nn.x, nn.y, nn.z);
+          var cc = cBase.clone().lerp(cTip, v[4] * 0.55).multiplyScalar(tint * (0.72 + 0.28 * v[4]));
+          col.push(cc.r, cc.g, cc.b);
+          uvs.push(v[3], v[4]);
+          stiff.push(v[4]);
         }
       }
     }
@@ -580,15 +573,15 @@ function bootBahga() {
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     g.setAttribute('stiff', new THREE.Float32BufferAttribute(stiff, 1));
-    var mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    var mat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide });
     mat.onBeforeCompile = function (sh) {
       sh.uniforms.uTime = uTime;
       sh.vertexShader = 'attribute float stiff;\nuniform float uTime;\n' + sh.vertexShader;
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n' +
-        'float wnd=sin(uTime*1.3+position.x*0.5+position.z*0.72)*0.6+sin(uTime*2.4+position.x*1.6+position.z*0.9)*0.25;\n' +
-        'transformed.x+=wnd*0.085*stiff*stiff;\n' +
-        'transformed.z+=wnd*0.05*stiff*stiff;\n');
+        'float wnd=sin(uTime*1.25+position.x*0.5+position.z*0.72)*0.6+sin(uTime*2.3+position.x*1.6+position.z*0.9)*0.28;\n' +
+        'transformed.x+=wnd*0.075*stiff*stiff;\n' +
+        'transformed.z+=wnd*0.045*stiff*stiff;\n');
       applyDapple(sh);
     };
     var mesh = new THREE.Mesh(g, mat);
