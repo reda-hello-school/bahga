@@ -438,10 +438,10 @@ function bootBahga() {
     load('path', 1.4, 11);
     load('bark', 1.6, 2.2);
     load('stone', 1, 1);
-    load('lawn2', 22, 22);
+    load('lawn2', 44, 44);
     load('soil2', 1.2, 1.2);
     load('bark2', 1.2, 2.0);
-    load('path2', 1.3, 9);
+    load('path2', 1.1, 6);
     load('stone2', 1, 1);
   })();
 
@@ -452,11 +452,19 @@ function bootBahga() {
     t.anisotropy = 4;
     LEAF[k] = t;
   });
+  /* photographic foliage: the keyed plant cut-outs, used as canopy cards */
+  var FOLIAGE = {};
+  ['rose', 'jasmine', 'basil'].forEach(function (k) {
+    var t = new THREE.TextureLoader().load('tex/plant-' + k + '.png');
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    FOLIAGE[k] = t;
+  });
 
   /* ---------------------------------------------------------------- horizon backdrop */
   var BG = { day: null, night: null };
   (function () {
-    var geo = new THREE.CylinderGeometry(96, 96, 62, 72, 1, true);
+    var geo = new THREE.CylinderGeometry(155, 155, 92, 96, 1, true);
     function mk(src, rep) {
       var t = new THREE.TextureLoader().load(src);
       t.colorSpace = THREE.SRGBColorSpace;
@@ -469,10 +477,10 @@ function bootBahga() {
     var mDay = new THREE.MeshBasicMaterial({ map: mk('tex/bg-day.jpg', 2), side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false, fog: false });
     var mNight = new THREE.MeshBasicMaterial({ map: mk('tex/bg-night.jpg', 2), side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false });
     var d1 = new THREE.Mesh(geo, mDay);
-    d1.position.y = 25; d1.renderOrder = -6; d1.frustumCulled = false;
+    d1.position.y = 6.5; d1.renderOrder = -6; d1.frustumCulled = false;
     scene.add(d1);
     var d2 = new THREE.Mesh(geo, mNight);
-    d2.position.y = 25; d2.renderOrder = -5; d2.frustumCulled = false;
+    d2.position.y = 6.5; d2.renderOrder = -5; d2.frustumCulled = false;
     scene.add(d2);
     BG.day = mDay; BG.night = mNight;
   })();
@@ -497,12 +505,31 @@ function bootBahga() {
   var groundMesh = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ map: grassT, vertexColors: true, bumpMap: grassT, bumpScale: 0.06 }));
   groundMesh.receiveShadow = true;
   scene.add(groundMesh);
-  groundMesh.material.onBeforeCompile = function (sh) { applyDapple(sh); };
+  var lawnDet = null;
+  (function () {
+    var t = new THREE.TextureLoader().load('tex/lawn2.jpg');
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(9.5, 9.5);
+    t.center.set(0.5, 0.5);
+    t.rotation = 0.62;
+    t.anisotropy = 4;
+    lawnDet = t;
+  })();
+  groundMesh.material.onBeforeCompile = function (sh) {
+    sh.uniforms.uDet = { value: lawnDet };
+    sh.fragmentShader = 'uniform sampler2D uDet;\n' + sh.fragmentShader;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\n' +
+      'vec3 dcol = texture2D(uDet, vMapUv * 0.235 + vec2(0.13, 0.57)).rgb;\n' +
+      'diffuseColor.rgb *= mix(vec3(1.0), dcol * 1.45, 0.42);\n');
+    applyDapple(sh);
+  };
   if (PHOTO.lawn2 || PHOTO.grass) {
     groundMesh.material.map = PHOTO.lawn2 || PHOTO.grass;
     groundMesh.material.bumpMap = PHOTO.lawn2 || PHOTO.grass;
     groundMesh.material.bumpScale = 0.035;
-    groundMesh.material.color.setHex(0xffffff);
+    groundMesh.material.color.setHex(0xe6e6e6);
     groundMesh.material.needsUpdate = true;
   }
   groundMesh.material.needsUpdate = true;
@@ -574,8 +601,8 @@ function bootBahga() {
       var side = ci % 2;
       var f = side === 0 ? 1.0 : 0.80;
       pcol[ci * 3] = f;
-      pcol[ci * 3 + 1] = f * (side === 0 ? 1.0 : 0.99);
-      pcol[ci * 3 + 2] = f * (side === 0 ? 1.0 : 0.95);
+      pcol[ci * 3 + 1] = f;
+      pcol[ci * 3 + 2] = f;
     }
     g.setAttribute('color', new THREE.BufferAttribute(pcol, 3));
     g.setIndex(idx);
@@ -732,7 +759,10 @@ function bootBahga() {
         var up = (py - (cen.y - spread * 0.7)) / Math.max(0.001, spread * 1.4);
         up = up < 0 ? 0 : (up > 1 ? 1 : up);
         var f = 0.80 + 0.30 * dc + 0.22 * up;
-        set.push(setColor(bake(g, m), new THREE.Color(f, f, f)));
+        var tintC = (opts.palette === 'purple')
+          ? new THREE.Color(f * 0.82, f * 0.62, f * 1.06)
+          : new THREE.Color(f, f, f);
+        set.push(setColor(bake(g, m), tintC));
       }
     }
     trees.push({ x: cx, z: cz, r: trunkR * 2.6 });
@@ -822,7 +852,8 @@ function bootBahga() {
     if (!leafSets[key].length) return;
     var g = mergeAll(leafSets[key]);
     var mat = new THREE.MeshLambertMaterial({
-      map: LEAF[key] || leafTex(leafPalettes[key]), transparent: true, alphaTest: 0.42,
+      map: (key === 'pink' ? (FOLIAGE.jasmine || LEAF[key]) : (FOLIAGE.rose || LEAF[key])),
+      transparent: true, alphaTest: 0.35,
       side: THREE.DoubleSide, color: 0xffffff, vertexColors: true
     });
     mat.onBeforeCompile = function (sh) {
