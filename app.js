@@ -466,7 +466,30 @@ function bootBahga() {
     FOLIAGE[p[0]] = t;
   });
   (function () {
-    var t = new THREE.TextureLoader().load('tex/leafinner.jpg');
+    /* the seamless interior gets a canopy-shaped alpha, otherwise the card is a rectangle by construction */
+    var t = new THREE.TextureLoader().load('tex/leafinner.jpg', function (img) {
+      var cv = document.createElement('canvas');
+      cv.width = img.width; cv.height = img.height;
+      var cx = cv.getContext('2d');
+      cx.drawImage(img, 0, 0);
+      cx.globalCompositeOperation = 'destination-in';
+      var n = 28;
+      for (var i = 0; i < n; i++) {
+        var a = (i / n) * Math.PI * 2 + rnd(-0.12, 0.12);
+        var rr = (0.14 + Math.random() * 0.17) * cv.width;
+        var dist = (0.15 + Math.random() * 0.15) * cv.width;
+        var px = cv.width / 2 + Math.cos(a) * dist;
+        var py = cv.height / 2 + Math.sin(a) * dist * 0.82;
+        var g2 = cx.createRadialGradient(px, py, rr * 0.2, px, py, rr);
+        g2.addColorStop(0, 'rgba(0,0,0,1)');
+        g2.addColorStop(0.68, 'rgba(0,0,0,1)');
+        g2.addColorStop(1, 'rgba(0,0,0,0)');
+        cx.fillStyle = g2;
+        cx.beginPath(); cx.arc(px, py, rr, 0, Math.PI * 2); cx.fill();
+      }
+      t.image = cv;
+      t.needsUpdate = true;
+    });
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 4;
@@ -897,7 +920,7 @@ function bootBahga() {
     // inner mass: the seamless leaf interior, a couple of big cards so the middle is not a blown-up photo
     for (k = 0; k < 2; k++) {
       var ig = new THREE.PlaneGeometry(1, 1);
-      var isc = spread * rnd(1.5, 2.1);
+      var isc = spread * rnd(1.15, 1.55);
       var im2 = M4(cen.x + rnd(-0.3, 0.3), cen.y + rnd(-0.2, 0.4), cen.z + rnd(-0.3, 0.3),
         rnd(-0.3, 0.3), rnd(0, TAU), rnd(-0.3, 0.3), isc, isc * 0.8, isc);
       var fv = rnd(0.62, 0.78);
@@ -1005,7 +1028,7 @@ function bootBahga() {
     var g = mergeAll(leafSets[key]);
     var mat = new THREE.MeshLambertMaterial({
       map: FOLIAGE[key] || FOLIAGE.broad,
-      transparent: true, alphaTest: key === 'inner' ? 0.0 : 0.28,
+      transparent: true, alphaTest: 0.3,
       side: THREE.DoubleSide, color: 0xffffff, vertexColors: true
     });
     mat.onBeforeCompile = function (sh) {
@@ -1195,21 +1218,33 @@ function bootBahga() {
     uTime: uTime,
     uDeep: { value: new THREE.Color('#0e2a33') },
     uShallow: { value: new THREE.Color('#2f6a6a') },
-    uSky: { value: new THREE.Color('#bcd8e4') }
+    uSky: { value: new THREE.Color('#bcd8e4') },
+    uSun: { value: new THREE.Vector3(0, 1, 0) },
+    uRip: { value: 1.0 },
+    uRadius: { value: 6.0 }
   };
   var waterMat = new THREE.ShaderMaterial({
-    uniforms: waterU, transparent: false,
-    vertexShader: 'varying vec3 vW;void main(){vec4 wp=modelMatrix*vec4(position,1.0);vW=wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}',
+    uniforms: waterU, transparent: true, depthWrite: true,
+    vertexShader: 'varying vec3 vW;varying vec2 vL;void main(){vL=position.xy;vec4 wp=modelMatrix*vec4(position,1.0);vW=wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}',
     fragmentShader: [
-      'varying vec3 vW;uniform float uTime;uniform vec3 uDeep,uShallow,uSky;',
+      'varying vec3 vW;varying vec2 vL;uniform float uTime,uRip,uRadius;uniform vec3 uDeep,uShallow,uSky,uSun;',
       'void main(){',
       '  vec3 v=normalize(cameraPosition-vW);',
-      '  float fres=pow(1.0-clamp(v.y,0.0,1.0),2.4);',
-      '  float r=sin(vW.x*3.0+uTime*1.2)*0.5+sin(vW.z*2.6-uTime*0.9)*0.5+sin((vW.x+vW.z)*5.4+uTime*1.9)*0.35;',
-      '  vec3 col=mix(uDeep,uShallow,0.42+0.22*r);',
-      '  col=mix(col,uSky,clamp(fres*0.62,0.0,0.62));',
-      '  col+=vec3(0.045)*smoothstep(0.55,1.0,r);',
-      '  gl_FragColor=vec4(col,1.0);',
+      '  float fres=pow(1.0-clamp(v.y,0.0,1.0),2.2);',
+      '  float t=uTime;',
+      '  float a1=sin(vW.x*2.1+t*0.85);',
+      '  float a2=sin(vW.z*1.7-t*0.65);',
+      '  float a3=sin((vW.x+vW.z)*3.7+t*1.35);',
+      '  vec2 gd=vec2(cos(vW.x*2.1+t*0.85)*2.1+cos((vW.x+vW.z)*3.7+t*1.35)*3.7,cos(vW.z*1.7-t*0.65)*1.7+cos((vW.x+vW.z)*3.7+t*1.35)*3.7)*0.016*uRip;',
+      '  vec3 n=normalize(vec3(-gd.x,1.0,-gd.y));',
+      '  float spec=pow(max(dot(reflect(-normalize(uSun),n),v),0.0),40.0);',
+      '  float wave=(a1+a2+a3*0.6)/2.6;',
+      '  float skyf=clamp(0.46+0.44*fres+0.10*wave*uRip,0.0,1.0);',
+      '  vec3 col=mix(uDeep,uSky,skyf);',
+      '  col=mix(col,uShallow,clamp(0.16+0.16*wave,0.0,0.4)*(1.0-fres));',
+      '  col+=vec3(1.0,0.97,0.9)*spec*0.5*uRip;',
+      '  float a=1.0-smoothstep(uRadius-0.55,uRadius-0.02,length(vL));',
+      '  gl_FragColor=vec4(col,a);',
       '  #include <tonemapping_fragment>',
       '  #include <colorspace_fragment>',
       '}'
@@ -1218,6 +1253,7 @@ function bootBahga() {
   var WATER_Y = 0;
   (function () {
     WATER_Y = surface(POND.x, POND.z) + 0.62;
+    waterU.uRadius.value = POND.r + 0.35;
     var w = new THREE.Mesh(new THREE.CircleGeometry(POND.r + 0.35, 56), waterMat);
     w.rotation.x = -Math.PI / 2;
     w.position.set(POND.x, WATER_Y, POND.z);
@@ -2066,7 +2102,9 @@ function bootBahga() {
     moonSprite.position.copy(md).multiplyScalar(150);
     moonSprite.material.opacity = clamp((1 - s.dayUp) * 0.95, 0, 1);
     stars.material.opacity = clamp((1 - s.dayUp) * 1.15 - 0.12, 0, 1);
-    waterU.uDeep.value.copy(new THREE.Color('#08161d').lerp(new THREE.Color('#0e2a33'), s.dayUp));
+    waterU.uSun.value.copy(sd);
+    waterU.uRip.value = 0.32 + 0.68 * s.dayUp;
+    waterU.uDeep.value.copy(new THREE.Color('#0a1c26').lerp(new THREE.Color('#0e2a33'), s.dayUp));
     waterU.uShallow.value.copy(new THREE.Color('#16303a').lerp(new THREE.Color('#2f6a6a'), s.dayUp));
     waterU.uSky.value.copy(s.hor).lerp(s.top, 0.4);
     for (var i = 0; i < clouds.length; i++) clouds[i].material.opacity = clamp(s.dayUp * 0.62 + 0.04, 0, 1);
