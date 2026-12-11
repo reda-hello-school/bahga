@@ -1281,12 +1281,22 @@
   window.addEventListener('keydown', function (e) { keys[e.key.toLowerCase()] = true; });
   window.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; });
 
-  var hintTimer = setTimeout(hideHint, 11000);
+  var hintTimer = null;
   function hideHint() {
     var h = $('#hint');
-    if (h) { h.style.opacity = '0'; }
+    if (h) h.style.opacity = '0';
     clearTimeout(hintTimer);
   }
+  function showHint(ms) {
+    var h = $('#hint');
+    if (!h) return;
+    h.style.opacity = '1';
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(hideHint, ms || 7000);
+  }
+  var helpBtn = $('#help');
+  if (helpBtn) helpBtn.addEventListener('click', function () { showHint(7000); });
+  showHint(11000);
 
   function blockedAt(x, z) {
     if (Math.hypot(x, z) > 23.5) return true;
@@ -1647,7 +1657,7 @@
     startAudio();
     $('#gate').classList.add('gone');
     document.body.classList.remove('intro');
-    hideHint();
+    setTimeout(hideHint, 9000);
     setTimeout(function () {
       var g = $('#gate'); if (g) g.style.display = 'none';
     }, 900);

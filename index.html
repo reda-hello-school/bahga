@@ -69,6 +69,7 @@
     background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--shadow);z-index:7;cursor:pointer;
     -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);padding:0}
   #mute{left:16px;bottom:var(--pad-bottom)}
+  #help{left:70px;bottom:var(--pad-bottom);font-size:17px;font-weight:700;color:var(--ink)}
   #mute svg{width:20px;height:20px;fill:none;stroke:var(--ink);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
   #mute.off .wave{display:none}
 
@@ -153,6 +154,7 @@
   <button id="nextLine" type="button">سطر تاني</button>
 </div>
 
+<button class="rbtn" id="help" type="button" aria-label="مساعدة">؟</button>
 <button class="rbtn" id="mute" type="button" aria-label="الصوت">
   <svg viewBox="0 0 24 24"><path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z"/><path class="wave" d="M16 8.6a4.8 4.8 0 0 1 0 6.8"/><path class="wave" d="M18.6 6.2a8.2 8.2 0 0 1 0 11.6"/><path class="cut" d="M5 5l14 14" stroke-width="1.7" style="display:none"/></svg>
 </button>
@@ -182,7 +184,7 @@
   <div class="sheetNote" id="seedNote">قربي من أرض فاضية في الحديقة، وبعدين اختاري بذرة.</div>
 </div>
 <div id="err"></div>
-<script defer src="three.min.js?v=10"></script>
-<script defer src="app.js?v=10"></script>
+<script defer src="three.min.js?v=11"></script>
+<script defer src="app.js?v=11"></script>
 </body>
 </html>
