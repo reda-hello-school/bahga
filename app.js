@@ -419,7 +419,7 @@
       for (var b = 0; b < blades; b++) {
         var ox = bx + rnd(-0.22, 0.22), oz = bz + rnd(-0.22, 0.22);
         var gy = surface(ox, oz);
-        var h = rnd(0.12, 0.32), w = rnd(0.010, 0.019);
+        var h = rnd(0.11, 0.27), w = rnd(0.010, 0.019);
         var la = rnd(0, TAU), lean = rnd(0.05, 0.28);
         var tint = rnd(0.82, 1.18);
         var segs = 3;
@@ -547,7 +547,7 @@
       var a = rnd(0, TAU), r = rnd(5, 20);
       var x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (pondDepth(x, z) > 0.02) continue;
-      if (Math.hypot(x - 3.3, z - 14.2) < 5.5) continue;
+      if (Math.hypot(x - 3.05, z - 13.4) < 5.5) continue;
       var by = surface(x, z);
       var n = rndi(3, 5);
       for (var j = 0; j < n; j++) {
@@ -826,7 +826,7 @@
 
   /* ---------------------------------------------------------------- view state */
   var view = {
-    x: 3.3, z: 14.2, yaw: 0.16, pitch: -0.05,
+    x: 3.05, z: 13.4, yaw: 0.24, pitch: -0.03,
     vx: 0, vz: 0, bob: 0, bobT: 0, moving: 0
   };
   var EYE = 1.62;
