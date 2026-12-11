@@ -443,6 +443,8 @@ function bootBahga() {
     'tool-dig': 'tool-dig'
   };
   function tx(name) { return 'tex/' + (TEX[name] || name) + '.webp'; }
+  /* the dig tool is an <img> in the page, so it is pointed at the table too */
+  (function () { var d = document.getElementById('digTool'); if (d) d.src = tx('tool-dig'); })();
 
   var PHOTO = {};
   (function () {
