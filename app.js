@@ -751,7 +751,8 @@ function bootBahga() {
         var x = p.x + nx * w * sg, z = p.z + nz * w * sg;
         var o = (i * 2 + s);
         pos[o * 3] = x; pos[o * 3 + 1] = surface(x, z) + 0.045; pos[o * 3 + 2] = z;
-        uv[o * 2] = s; uv[o * 2 + 1] = len / 4.2;
+        uv[o * 2] = painted('path2') ? s * 0.85 : s;
+        uv[o * 2 + 1] = len / (painted('path2') ? 1.7 : 4.2);
       }
       if (i < N) {
         var a = i * 2, b = i * 2 + 1, c = i * 2 + 2, d = i * 2 + 3;
