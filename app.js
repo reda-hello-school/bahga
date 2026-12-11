@@ -408,6 +408,23 @@ function bootBahga() {
       '  diffuseColor.rgb *= dF;\n');
   }
 
+  /* ---------------------------------------------------------------- photo textures (generated) */
+  var PHOTO = {};
+  (function () {
+    var L = new THREE.TextureLoader();
+    function load(name, rx, ry) {
+      var t = L.load('tex/' + name + '.jpg');
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(rx, ry);
+      t.anisotropy = 4;
+      PHOTO[name] = t;
+    }
+    load('grass', 16, 16);
+    load('soil', 1.5, 1.5);
+    load('path', 1.4, 11);
+  })();
+
   /* ---------------------------------------------------------------- ground */
   var grassT = grassTex();
   var groundGeo = new THREE.PlaneGeometry(150, 150, 170, 170);
@@ -429,6 +446,13 @@ function bootBahga() {
   groundMesh.receiveShadow = true;
   scene.add(groundMesh);
   groundMesh.material.onBeforeCompile = function (sh) { applyDapple(sh); };
+  if (PHOTO.grass) {
+    groundMesh.material.map = PHOTO.grass;
+    groundMesh.material.bumpMap = PHOTO.grass;
+    groundMesh.material.bumpScale = 0.05;
+    groundMesh.material.color.setHex(0xd9d9d9);
+    groundMesh.material.needsUpdate = true;
+  }
   groundMesh.material.needsUpdate = true;
 
   /* ---------------------------------------------------------------- path */
@@ -495,7 +519,8 @@ function bootBahga() {
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setIndex(idx);
     g.computeVertexNormals();
-    var mat = new THREE.MeshLambertMaterial({ map: pathTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    var mat = new THREE.MeshLambertMaterial({ map: PHOTO.path || pathTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, alphaMap: pathTex() });
+    if (PHOTO.path) { mat.map = PHOTO.path; mat.color.setHex(0xffffff); }
     var m = new THREE.Mesh(g, mat);
     m.renderOrder = 1;
     scene.add(m);
@@ -980,8 +1005,8 @@ function bootBahga() {
 
   (function buildPlots() {
     var soilT = soilTex();
-    var matEmpty = new THREE.MeshLambertMaterial({ map: soilT, color: 0xb9a894, bumpMap: soilT, bumpScale: 0.05 });
-    var matDug = new THREE.MeshLambertMaterial({ map: soilT, color: 0x8f7a63, bumpMap: soilT, bumpScale: 0.05 });
+    var matEmpty = new THREE.MeshLambertMaterial({ map: PHOTO.soil || soilT, color: 0xffffff, bumpMap: PHOTO.soil || soilT, bumpScale: 0.05 });
+    var matDug = new THREE.MeshLambertMaterial({ map: PHOTO.soil || soilT, color: 0xc9b9a6, bumpMap: PHOTO.soil || soilT, bumpScale: 0.05 });
     for (var i = 0; i < PLOTS.length; i++) {
       var x = PLOTS[i][0], z = PLOTS[i][1], y = surface(x, z);
       var g = new THREE.PlaneGeometry(1.24, 1.24, 4, 4);
