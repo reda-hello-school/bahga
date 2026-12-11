@@ -676,7 +676,28 @@ function bootBahga() {
 
   /* ---------------------------------------------------------------- grass blades */
   (function () {
-    var tex = new THREE.TextureLoader().load('tex/grassblade.png');
+    /* blade texture with a baked alpha fade over the bottom third, so tufts melt into the lawn instead of standing on dark cards */
+    var tex = new THREE.Texture();
+    (function () {
+      var img = new Image();
+      img.onload = function () {
+        var cv = document.createElement('canvas');
+        cv.width = img.width; cv.height = img.height;
+        var cx = cv.getContext('2d');
+        cx.drawImage(img, 0, 0);
+        cx.globalCompositeOperation = 'destination-in';
+        var gg = cx.createLinearGradient(0, cv.height, 0, 0);
+        gg.addColorStop(0, 'rgba(0,0,0,0)');
+        gg.addColorStop(0.3, 'rgba(0,0,0,0)');
+        gg.addColorStop(0.58, 'rgba(0,0,0,1)');
+        gg.addColorStop(1, 'rgba(0,0,0,1)');
+        cx.fillStyle = gg;
+        cx.fillRect(0, 0, cv.width, cv.height);
+        tex.image = cv;
+        tex.needsUpdate = true;
+      };
+      img.src = 'tex/grassblade.png';
+    })();
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     var pos = [], nor = [], col = [], uvs = [], stiff = [];
