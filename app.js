@@ -32,6 +32,7 @@ function bootBahga() {
   renderer.toneMappingExposure = 1.02;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
 
   var scene = new THREE.Scene();
   var camera = new THREE.PerspectiveCamera(64, 1, 0.08, 420);
@@ -679,7 +680,7 @@ function bootBahga() {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     var pos = [], nor = [], col = [], uvs = [], stiff = [];
-    var clumps = 6200;
+    var clumps = 4600;
     var cBase = new THREE.Color('#7d9a55'), cTip = new THREE.Color('#e8f2cf');
     for (var t = 0; t < clumps; t++) {
       var ang = rnd(0, TAU), rad = 28 * Math.pow(Math.random(), 0.62);
@@ -725,7 +726,7 @@ function bootBahga() {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     g.setAttribute('stiff', new THREE.Float32BufferAttribute(stiff, 1));
     var cover = [];
-    for (var cv2 = 0; cv2 < 3200; cv2++) {
+    for (var cv2 = 0; cv2 < 1900; cv2++) {
       var ca2 = rnd(0, TAU), cr2 = 26 * Math.pow(Math.random(), 0.55);
       var cxp = Math.cos(ca2) * cr2, czp = Math.sin(ca2) * cr2;
       if (pondDepth(cxp, czp) > 0.12 || nearBed(cxp, czp, 0.8) || pathDist(cxp, czp) < 1.2) continue;
@@ -2412,6 +2413,8 @@ function bootBahga() {
     lastT = now;
     uTime.value += dt;
 
+    frameN = (frameN || 0) + 1;
+    if (frameN % 6 === 1) renderer.shadowMap.needsUpdate = true;
     move(dt);
     if (stepEl && audioOn && view.moving > 0.25) {
       stepClock += dt * (1.35 + view.moving * 0.9);
