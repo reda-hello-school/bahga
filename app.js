@@ -1011,7 +1011,131 @@ function bootBahga() {
   var TYPE_BLOSSOM = { depth: 3, trunkFrac: 0.30, wide: 1.05, tall: 0.95, cards: 17 };
   function mix(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in b) o[k] = b[k]; return o; }
 
-  addTree(3.2, -3.4, mix(TYPE_SPREAD, { h: 6.6, species: 'broad', leafScale: 1.15, trunkR: 0.30 }));
+  /* LAB ONLY: painted hero tree replaces the photographic one at (3.2,-3.4) */
+  (function () {
+    var t = new THREE.TextureLoader().load('tex/tree-hero.webp');
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    if (location.search.indexOf('nomip') >= 0) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }
+    var AT = (function(){ var mm = location.search.match(/[?&]at=([0-9.]+)/); return mm ? parseFloat(mm[1]) : 0.22; })();
+    var ATH = (function(){ var mm = location.search.match(/[?&]ath=([0-9.]+)/); return mm ? parseFloat(mm[1]) : 0.35; })();
+    var m = new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: ATH, side: THREE.DoubleSide });
+    /* LAB: engine-side depth tint - pull toward the live fog colour and drop saturation with distance */
+    m.onBeforeCompile = function (sh) {
+      sh.uniforms.uTintCol = { value: scene.fog.color };
+      sh.uniforms.uTintNear = { value: 4.0 };
+      sh.uniforms.uTintFar = { value: 30.0 };
+      sh.uniforms.uTintMax = { value: (function(){ var mm = location.search.match(/[?&]tint=([0-9.]+)/); return mm ? parseFloat(mm[1]) : 0.28; })() };
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uTintCol;\nuniform float uTintNear,uTintFar,uTintMax;')
+        .replace('#include <fog_fragment>', [
+          'float dt = clamp((length(vViewPosition) - uTintNear) / (uTintFar - uTintNear), 0.0, 1.0);',
+          'float ta = dt * uTintMax;',
+          'float lum = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));',
+          'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(lum), ta * 0.45);',
+          'gl_FragColor.rgb = mix(gl_FragColor.rgb, uTintCol, ta);',
+          '#include <fog_fragment>'
+        ].join('\n'));
+    };
+    var H = 6.6, W = H * (867 / 1175);
+    var g = new THREE.Group();
+    for (var pi = 0; pi < 3; pi++) {
+      var pl = new THREE.Mesh(new THREE.PlaneGeometry(W, H), m);
+      pl.rotation.y = pi * Math.PI / 3;
+      g.add(pl);
+    }
+    g.position.set(3.2, surface(3.2, -3.4) + H / 2 - 0.05, -3.4);
+    scene.add(g);
+    window.__paintedTree = 1;
+    trees.push({ x: 3.2, z: -3.4, r: 1.5 });
+    treeShadows.push({ x: 3.2, z: -3.4, r: 2.2 });
+  })();
+  /* LAB ONLY: painted background tree - same material + tint, smaller and further back */
+  (function () {
+    var t = new THREE.TextureLoader().load('tex/tree-bg.webp');
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    if (location.search.indexOf('nomip') >= 0) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }
+    var AT = (function(){ var mm = location.search.match(/[?&]at=([0-9.]+)/); return mm ? parseFloat(mm[1]) : 0.22; })();
+    var MARK = location.search.indexOf('bgmark') >= 0;
+    var m = MARK ? new THREE.MeshBasicMaterial({ color: 0xff00ff, transparent: true, alphaTest: AT, side: THREE.DoubleSide, fog: false })
+                 : new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: AT, side: THREE.DoubleSide });
+    if (!MARK) m.onBeforeCompile = function (sh) {
+      sh.uniforms.uTintCol = { value: scene.fog.color };
+      sh.uniforms.uTintNear = { value: 4.0 };
+      sh.uniforms.uTintFar = { value: 30.0 };
+      sh.uniforms.uTintMax = { value: (function(){ var mm = location.search.match(/[?&]tint=([0-9.]+)/); return mm ? parseFloat(mm[1]) : 0.28; })() };
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uTintCol;\nuniform float uTintNear,uTintFar,uTintMax;')
+        .replace('#include <fog_fragment>', [
+          'float dt = clamp((length(vViewPosition) - uTintNear) / (uTintFar - uTintNear), 0.0, 1.0);',
+          'float ta = dt * uTintMax;',
+          'float lum = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));',
+          'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(lum), ta * 0.45);',
+          'gl_FragColor.rgb = mix(gl_FragColor.rgb, uTintCol, ta);',
+          '#include <fog_fragment>'
+        ].join('\n'));
+    };
+    var q = function (k, d) { var mm = location.search.match(new RegExp('[?&]' + k + '=(-?[0-9.]+)')); return mm ? parseFloat(mm[1]) : d; };
+    var BX = q('bgx', 0.0), BZ = q('bgz', -13.6), H = q('bgh', 4.2);
+    var W = H * (806 / 618);
+    var g = new THREE.Group();
+    for (var pi = 0; pi < 2; pi++) {
+      var pl = new THREE.Mesh(new THREE.PlaneGeometry(W, H), m);
+      pl.rotation.y = pi * Math.PI / 2;
+      g.add(pl);
+    }
+    g.position.set(BX, surface(BX, BZ) + H / 2 - 0.05, BZ);
+    scene.add(g);
+    window.__bgTree = 1;
+    trees.push({ x: BX, z: BZ, r: 1.2 });
+    treeShadows.push({ x: BX, z: BZ, r: 1.6 });
+  })();
+  /* LAB ONLY: painted third tree (tall narrow) - same material + tint, smaller and further back */
+  (function () {
+    var t = new THREE.TextureLoader().load('tex/tree-bg2.webp');
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    if (location.search.indexOf('nomip') >= 0) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }
+    var AT = (function(){ var mm = location.search.match(/[?&]at=([0-9.]+)/); return mm ? parseFloat(mm[1]) : 0.22; })();
+    var MARK = location.search.indexOf('t3mark') >= 0;
+    var m = MARK ? new THREE.MeshBasicMaterial({ color: 0xff00ff, transparent: true, alphaTest: AT, side: THREE.DoubleSide, fog: false })
+                 : new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: AT, side: THREE.DoubleSide });
+    if (!MARK) m.onBeforeCompile = function (sh) {
+      sh.uniforms.uTintCol = { value: scene.fog.color };
+      sh.uniforms.uTintNear = { value: 4.0 };
+      sh.uniforms.uTintFar = { value: 30.0 };
+      sh.uniforms.uTintMax = { value: (function(){ var mm = location.search.match(/[?&]tint=([0-9.]+)/); return mm ? parseFloat(mm[1]) : 0.28; })() };
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uTintCol;\nuniform float uTintNear,uTintFar,uTintMax;')
+        .replace('#include <fog_fragment>', [
+          'float dt = clamp((length(vViewPosition) - uTintNear) / (uTintFar - uTintNear), 0.0, 1.0);',
+          'float ta = dt * uTintMax;',
+          'float lum = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));',
+          'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(lum), ta * 0.45);',
+          'gl_FragColor.rgb = mix(gl_FragColor.rgb, uTintCol, ta);',
+          '#include <fog_fragment>'
+        ].join('\n'));
+    };
+    var q = function (k, d) { var mm = location.search.match(new RegExp('[?&]' + k + '=(-?[0-9.]+)')); return mm ? parseFloat(mm[1]) : d; };
+    var BX = q('t3x', 6.0), BZ = q('t3z', -19.0), H = q('t3h', 8.5);
+    var W = H * (493 / 1360);
+    var g = new THREE.Group();
+    for (var pi = 0; pi < 2; pi++) {
+      var pl = new THREE.Mesh(new THREE.PlaneGeometry(W, H), m);
+      pl.rotation.y = pi * Math.PI / 2;
+      g.add(pl);
+    }
+    g.position.set(BX, surface(BX, BZ) + H / 2 - 0.05, BZ);
+    scene.add(g);
+    window.__bgTree2 = 1;
+    trees.push({ x: BX, z: BZ, r: 1.2 });
+    treeShadows.push({ x: BX, z: BZ, r: 1.6 });
+  })();
+  /* LAB: ?noglow hides every sprite so a glow bleed can be told apart from a cut edge */
+  if (location.search.indexOf('noglow') >= 0) {
+    scene.traverse(function (o) { if (o.isSprite) o.visible = false; });
+  }
   addTree(-8.6, 2.6, mix(TYPE_TALL, { h: 8.4, species: 'broad', leafScale: 1.0, trunkR: 0.34 }));
   addTree(-5.2, -12.4, mix(TYPE_SPREAD, { h: 6.2, species: 'broad', leafScale: 1.1, trunkR: 0.28 }));
   addTree(9.8, -8.6, mix(TYPE_TALL, { h: 7.6, species: 'broad', leafScale: 0.95, trunkR: 0.24 }));
@@ -1106,6 +1230,17 @@ function bootBahga() {
       transparent: true, alphaTest: 0.3,
       side: THREE.DoubleSide, color: 0xffffff, vertexColors: true
     });
+    /* LAB: ?spmark paints each species' material a flat colour so the right canopy can be identified */
+    /* LAB: ?fdim=k pulls the photographic canopy materials down, nothing else in the scene */
+    (function () {
+      var mm = location.search.match(/[?&]fdim=([0-9.]+)/);
+      if (mm) mat.color = new THREE.Color(parseFloat(mm[1]), parseFloat(mm[1]), parseFloat(mm[1]));
+    })();
+    if (location.search.indexOf('spmark') >= 0) {
+      var SPC = { broad: 0xff0000, jacar: 0x0040ff, rose: 0xff00ff, euca: 0x00ff00, inner: 0xffff00 };
+      mat.color = new THREE.Color(SPC[key] || 0xffffff);
+      mat.map = null;
+    }
     mat.onBeforeCompile = function (sh) {
       sh.uniforms.uTime = uTime;
       sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader;
@@ -1640,14 +1775,32 @@ function bootBahga() {
         }
       }
     }
+    /* one post out at about 6.6 m on the right, anchoring the right edge of the
+       frame from a distance where its card reads as a lamp instead of a slab */
+    (function () {
+      var bx = 0, bz = 0, bd = 1e9;
+      for (var q = 0; q <= 200; q++) {
+        var pp = pathCurve.getPoint(q / 200);
+        var dd = Math.hypot(pp.x - 3.05, pp.z - 13.4);
+        if (Math.abs(dd - 6.6) < bd) { bd = Math.abs(dd - 6.6); bx = pp.x; bz = pp.z; }
+      }
+      var dx = bx - 3.05, dz = bz - 13.4, dl = Math.hypot(dx, dz) || 1;
+      var nx = -dz / dl, nz = dx / dl;
+      if (nx < 0) { nx = -nx; nz = -nz; }
+      spots.push([bx + nx * 1.35, bz + nz * 1.35, Math.atan2(-nx, -nz)]);
+    })();
+    /* drop only the posts within arm's length of the spawn: at that distance the
+       lamp card fills the frame and reads as a solid pale slab instead of a lamp */
+    spots = spots.filter(function (sp) { return Math.hypot(sp[0] - 3.05, sp[1] - 13.4) >= 4.6; });
     for (var i = 0; i < spots.length; i++) {
       var x = spots[i][0], z = spots[i][1], y = surface(x, z);
       var g = new THREE.Group();
       var PH = 2.35, PW = PH * (90 / 640);
+      var NOCARD = location.search.indexOf('nocard') >= 0;
       var cardA = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), lampMat);
-      cardA.position.y = PH / 2 - 0.03; g.add(cardA);
+      cardA.position.y = PH / 2 - 0.03; if (!NOCARD) g.add(cardA);
       var cardB = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), lampMat);
-      cardB.position.y = PH / 2 - 0.03; cardB.rotation.y = Math.PI / 2; g.add(cardB);
+      cardB.position.y = PH / 2 - 0.03; cardB.rotation.y = Math.PI / 2; if (!NOCARD) g.add(cardB);
       var pl = new THREE.PointLight(0xffc477, 0, 9, 2);
       pl.position.y = 1.95; g.add(pl);
       g.position.set(x, y, z);
@@ -2312,7 +2465,7 @@ function bootBahga() {
 
   /* ---------------------------------------------------------------- view state */
   var view = {
-    x: 3.05, z: 13.4, yaw: 0.24, pitch: -0.03,
+    x: 3.05, z: 13.4, yaw: 0.0, pitch: -0.10,
     vx: 0, vz: 0, bob: 0, bobT: 0, moving: 0
   };
   var EYE = 1.62;
@@ -2499,7 +2652,10 @@ function bootBahga() {
     /* photographic foliage was shot in daylight, so the fill light alone makes it glow at
        night; pull it down with the light instead of letting it sit on top of the scene */
     var folN = 0.55 + 0.45 * s.dayUp;
-    for (var fo = 0; fo < FOLIAGEMATS.length; fo++) FOLIAGEMATS[fo].color.setScalar(folN);
+    var fD = (function(){ var mm = location.search.match(/[?&]fdim=([0-9.]+)/); return mm ? parseFloat(mm[1]) : 0.68; })();
+    var fN = (function(){ var mm = location.search.match(/[?&]fdimN=([0-9.]+)/); return mm ? parseFloat(mm[1]) : 0.82; })();
+    var fMul = fN + (fD - fN) * s.dayUp;
+    for (var fo = 0; fo < FOLIAGEMATS.length; fo++) FOLIAGEMATS[fo].color.setScalar(folN * fMul);
     waterU.uSun.value.copy(sd);
     waterU.uRip.value = 0.32 + 0.68 * s.dayUp;
     waterU.uDeep.value.copy(new THREE.Color('#0a1c26').lerp(new THREE.Color('#0e2a33'), s.dayUp));
@@ -2509,7 +2665,7 @@ function bootBahga() {
     for (var k = 0; k < lanterns.length; k++) {
       var nightF = 1 - s.dayUp;
       if (lanterns[k].glass && lanterns[k].glass.material) lanterns[k].glass.material.emissiveIntensity = nightF * 1.5;
-      lanterns[k].light.intensity = nightF * 1.35;
+      lanterns[k].light.intensity = nightF * 1.35 * (location.search.indexOf('nolamplight') >= 0 ? 0 : 1);
     }
     fireflies.pts.material.opacity = clamp((1 - s.dayUp) * 0.95, 0, 1);
     var bugVis = s.dayUp > 0.15;
@@ -3143,7 +3299,7 @@ function bootBahga() {
   loadWeather();
   setInterval(loadWeather, 900000);
   showLine();
-  window.__debug = { scene: scene, renderer: renderer, view: view };
+  window.__debug = { scene: scene, renderer: renderer, view: view, camera: (typeof camera !== 'undefined' ? camera : null) };
   if (location.search.indexOf('dbg2') >= 0) {
     var bb = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), new THREE.MeshLambertMaterial({ color: 0xcc2222 }));
     bb.position.set(view.x - 1.6, surface(view.x, view.z) + 2.4, view.z - 6);
