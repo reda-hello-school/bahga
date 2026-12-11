@@ -15,7 +15,20 @@ if(n)document.documentElement.className+=' night-pre';
 document.addEventListener('DOMContentLoaded',function(){if(n)document.body.classList.add('night');
 var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',n?'#0e1522':'#cfe4ee');});}catch(e){}})();
 </script>
-<style>html.night-pre body{--ink:#eaf1fb}</style>
+<style>html.night-pre body{--ink:#eaf1fb}
+  /* dig tool overlay */
+  #digTool{position:fixed;right:-8%;bottom:-6%;width:64%;max-width:330px;opacity:0;pointer-events:none;
+    transform:translate(28%,55%) rotate(26deg);transition:transform .15s ease-out,opacity .12s ease-out;z-index:38;
+    filter:drop-shadow(0 12px 16px rgba(0,0,0,.35));will-change:transform}
+  #digTool.on{opacity:1;transform:translate(0,0) rotate(6deg)}
+  #digTool.swing{animation:digswing .40s ease-in-out}
+  @keyframes digswing{
+    0%{transform:translate(0,0) rotate(6deg)}
+    35%{transform:translate(-7%,12%) rotate(-18deg)}
+    68%{transform:translate(3%,5%) rotate(16deg)}
+    100%{transform:translate(0,0) rotate(6deg)}
+  }
+</style>
 
 <style>
   :root{
@@ -137,8 +150,9 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('cont
   #saveList .savedDel{font:inherit;font-size:15px;border:0;background:transparent;color:#b03a5c;padding:2px 6px;cursor:pointer;opacity:.85}
   .emptyNote{font-size:13px;opacity:.65;line-height:1.7;padding:10px 2px}
   .saveSection{font-size:12px;font-weight:700;opacity:.55;margin:14px 0 2px}
-  .plantRow{font-size:13.5px;line-height:1.9;display:flex;justify-content:space-between;padding:4px 2px}
-  .plantRow span:last-child{opacity:.6;font-size:12.5px}
+  .plantRow{font-size:13.5px;line-height:1.9;display:flex;align-items:baseline;gap:8px;padding:4px 2px}
+  .plantRow span:first-child{flex:1}
+  .plantRow span:not(:first-child){opacity:.6;font-size:12.5px;white-space:nowrap}
   #closeSeeds,#closeSave{width:30px;height:30px;border-radius:50%;background:rgba(23,34,46,.10);color:#17222e;font-size:15px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;opacity:1}
   body.night #closeSeeds,body.night #closeSave{background:rgba(255,255,255,.16);color:#eef3fb}
   .sheet{position:fixed;left:0;right:0;bottom:0;z-index:16;transform:translateY(103%);transition:transform .32s ease;
@@ -224,6 +238,7 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('cont
   <div class="sheetNote" id="seedNote">قربي من أرض فاضية في الحديقة، وبعدين اختاري بذرة.</div>
 </div>
 <div id="err"></div>
-<script defer src="app.js?v=44"></script>
+<script defer src="app.js?v=47"></script>
+<img id="digTool" src="tex/tool-dig.png" alt="">
 </body>
 </html>
