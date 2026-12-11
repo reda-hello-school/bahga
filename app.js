@@ -2647,7 +2647,7 @@ function bootBahga() {
 
   /* ---------------------------------------------------------------- audio */
   var actx = null, musicGain = null, ambEls = {}, ambTarget = 'breeze', audioOn = true, musicTimer = null;
-  var digEl = null, birdsEl = null, stepEl = null, stepClock = 0;
+  var digEl = null, birdsEl = null, birdsDay = null, birdsNight = null, stepEl = null, stepClock = 0;
   var CHORDS = [
     [261.63, 329.63, 392.00, 493.88],
     [220.00, 261.63, 329.63, 392.00],
@@ -2679,13 +2679,13 @@ function bootBahga() {
       stepEl.preload = 'auto';
       stepEl.volume = 0.34;
     }
-    if (!birdsEl) {
-      birdsEl = new Audio('audio/birds.mp3');
-      birdsEl.loop = true;
-      birdsEl.preload = 'auto';
-      birdsEl.volume = 0;
-      try { birdsEl.play(); } catch (e) {}
-      birdsEl.volume = audioOn ? 0.20 : 0;
+    if (!birdsDay) {
+      birdsDay = new Audio('audio/birds-day.mp3');
+      birdsDay.loop = true; birdsDay.preload = 'auto'; birdsDay.volume = 0;
+      birdsNight = new Audio('audio/birds-night.mp3');
+      birdsNight.loop = true; birdsNight.preload = 'auto'; birdsNight.volume = 0;
+      try { birdsDay.play(); } catch (e) {}
+      try { birdsNight.play(); } catch (e) {}
     }
     if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
     var AC = window.AudioContext || window.webkitAudioContext;
@@ -2747,18 +2747,43 @@ function bootBahga() {
   }
 
   function setAmbience() {
+    /* one bed at a time: the other two are paused, not just faded to zero */
     var want = weather.rain ? 'rain' : (weather.cloudy ? 'forest' : 'breeze');
     ambTarget = want;
     Object.keys(ambEls).forEach(function (k) {
       var a = ambEls[k];
       var target = (k === want && audioOn) ? 0.34 : 0;
+      if (target > 0 && a.paused) { try { a.play(); } catch (e) {} }
       var step = function () {
         var v = a.volume;
         var nv = v + (target - v) * 0.08;
         a.volume = clamp(nv, 0, 1);
         if (Math.abs(a.volume - target) > 0.01) requestAnimationFrame(step);
+        else if (target === 0 && !a.paused) { try { a.pause(); } catch (e) {} }
       };
       step();
+    });
+    setBirds();
+  }
+
+  /* birds: a daylight layer and a night layer, never both, and none in the rain */
+  function setBirds() {
+    if (!birdsDay || !birdsNight) return;
+    var h = new Date().getHours() + new Date().getMinutes() / 60;
+    var isDay = !(h < 6.2 || h > 17.2);
+    var rainy = !!weather.rain;
+    var dWant = (audioOn && !rainy && isDay) ? 0.22 : 0;
+    var nWant = (audioOn && !rainy && !isDay) ? 0.18 : 0;
+    [[birdsDay, dWant], [birdsNight, nWant]].forEach(function (pair) {
+      var a = pair[0], t = pair[1];
+      if (t > 0 && a.paused) { try { a.play(); } catch (e) {} }
+      var fade = function () {
+        var nv = a.volume + (t - a.volume) * 0.07;
+        a.volume = clamp(nv, 0, 1);
+        if (Math.abs(a.volume - t) > 0.01) requestAnimationFrame(fade);
+        else if (t === 0 && !a.paused) { try { a.pause(); } catch (e) {} }
+      };
+      fade();
     });
   }
 
@@ -2768,7 +2793,7 @@ function bootBahga() {
     this.classList.toggle('off', !audioOn);
     this.querySelector('.cut').style.display = audioOn ? 'none' : '';
     if (musicGain && actx) musicGain.gain.linearRampToValueAtTime(audioOn ? 0.9 : 0.0, actx.currentTime + 0.6);
-    if (birdsEl) birdsEl.volume = audioOn ? 0.20 : 0;
+    setBirds();
     setAmbience();
   });
 
@@ -2872,7 +2897,7 @@ function bootBahga() {
     var mm2 = location.search.match(/[?&]l=(\d+)/);
     if (mm2) { window.__forceLine = parseInt(mm2[1], 10); }
   }
-  setInterval(function () { tickGrowth(); plantCollidersRefresh(); }, 45000);
+  setInterval(function () { tickGrowth(); plantCollidersRefresh(); if (typeof setBirds === 'function') setBirds(); }, 45000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { tickGrowth(); plantCollidersRefresh(); } });
   setInterval(function () {
     store.d.pos = { x: view.x, z: view.z, yaw: view.yaw };
