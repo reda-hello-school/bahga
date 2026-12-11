@@ -1053,59 +1053,95 @@ function bootBahga() {
   buildCanopyMask();
 
   /* ---------------------------------------------------------------- flowers */
+  /* feathered cut-out: blurred alpha so a flower sits in the grass instead of on it */
+  function featherTex(src, blurPx, fadeFrom) {
+    var t = new THREE.Texture();
+    var img = new Image();
+    img.onload = function () {
+      var cv = document.createElement('canvas');
+      cv.width = img.width; cv.height = img.height;
+      var cx = cv.getContext('2d');
+      try { cx.filter = 'blur(' + blurPx + 'px)'; } catch (e) {}
+      cx.drawImage(img, 0, 0);
+      try { cx.filter = 'none'; } catch (e) {}
+      cx.globalCompositeOperation = 'destination-in';
+      var gg = cx.createLinearGradient(0, cv.height, 0, 0);
+      gg.addColorStop(0, 'rgba(0,0,0,0)');
+      gg.addColorStop(fadeFrom, 'rgba(0,0,0,0.35)');
+      gg.addColorStop(Math.min(1, fadeFrom + 0.22), 'rgba(0,0,0,1)');
+      gg.addColorStop(1, 'rgba(0,0,0,1)');
+      cx.fillStyle = gg;
+      cx.fillRect(0, 0, cv.width, cv.height);
+      t.image = cv; t.needsUpdate = true;
+    };
+    img.src = src;
+    return t;
+  }
   var FLOWER = {
-    daisy: new THREE.TextureLoader().load('tex/flower-daisy.png'),
-    blossom: new THREE.TextureLoader().load('tex/flower-blossom.png')
+    daisy: featherTex('tex/flower-daisy.png', 3, 0.1),
+    blossom: featherTex('tex/flower-blossom.png', 3, 0.1)
   };
   Object.keys(FLOWER).forEach(function (k) { FLOWER[k].colorSpace = THREE.SRGBColorSpace; FLOWER[k].anisotropy = 4; });
   (function () {
     var sets = { daisy: [], blossom: [] };
-    var beds = [];
-    for (var pb = 0; pb < PLOT_POS.length; pb++) beds.push(PLOT_POS[pb]);
-    var borderRows = [[4.4, 12.6], [4.4, 4.2], [8.0, 12.6], [8.0, 4.2], [-3.6, 4.0], [-8.6, -4.0]];
-    var cols = ['#ffffff', '#fff0f6', '#ffe3ee', '#fffbe0', '#f2e8ff', '#ffe9d6'];
-    for (var b = 0; b < beds.length; b++) {
-      var bc = beds[b];
-      for (var i = 0; i < 14; i++) {
-        var ba = (i / 14) * TAU + rnd(-0.08, 0.08);
-        var br = rnd(0.55, 0.95);
+    var leafGeos = [];
+    var leafTex = new THREE.TextureLoader().load('tex/leaf-green.png');
+    leafTex.colorSpace = THREE.SRGBColorSpace;
+    leafTex.anisotropy = 4;
+    var cols = ['#ffffff', '#fff6fb', '#fdf4ff', '#fffdf2', '#f4f8ff'];
+    function leaves(x, y, z, sc) {
+      for (var lf = 0; lf < 3; lf++) {
+        var lg = new THREE.PlaneGeometry(sc * rnd(0.9, 1.5), sc * rnd(0.5, 0.9));
+        var lc = new THREE.Color('#8aa863').lerp(new THREE.Color('#c2d69a'), Math.random() * 0.5);
+        leafGeos.push(setColor(bake(lg, M4(x + rnd(-0.04, 0.04), y + sc * 0.22, z + rnd(-0.04, 0.04), -0.95, rnd(0, TAU), 0)), lc));
+      }
+    }
+    /* bed flowers: a leaf base at the soil line so they are planted, not lollipops */
+    for (var b = 0; b < PLOT_POS.length; b++) {
+      var bc = PLOT_POS[b];
+      for (var i = 0; i < 10; i++) {
+        var ba = (i / 10) * TAU + rnd(-0.1, 0.1);
+        var br = rnd(0.6, 0.95);
         var x = bc[0] + Math.cos(ba) * br, z = bc[1] + Math.sin(ba) * br;
         if (pondDepth(x, z) > 0.05 || pathDist(x, z) < 1.1) continue;
         var y = surface(x, z);
-        var hh = rnd(0.16, 0.34);
+        var hh = rnd(0.14, 0.26);
         var kind = Math.random() < 0.62 ? 'daisy' : 'blossom';
         var geos = sets[kind];
         var tint = new THREE.Color(pick(cols));
-        var s = rnd(0.12, 0.24);
-        var st = new THREE.PlaneGeometry(0.02, hh);
+        var s = rnd(0.13, 0.22);
+        var st = new THREE.PlaneGeometry(0.018, hh);
         st.translate(0, hh / 2, 0);
-        geos.push(setColor(bake(st, M4(x, y, z, 0, rnd(0, TAU), 0)), new THREE.Color('#54763c')));
+        geos.push(setColor(bake(st, M4(x, y, z, 0, rnd(0, TAU), 0)), new THREE.Color('#6d8c4e')));
+        leaves(x, y, z, s);
         for (var k = 0; k < 2; k++) {
           var f = new THREE.PlaneGeometry(s, s);
-          var tilt = rnd(-0.35, 0.35);
-          geos.push(setColor(bake(f, M4(x, y + hh, z, tilt, k * Math.PI / 2 + rnd(-0.35, 0.35), 0)), tint));
-        }
-        // a bud below the open flower, so the plant reads as a plant
-        if (Math.random() < 0.45) {
-          var bud = new THREE.PlaneGeometry(s * 0.4, s * 0.4);
-          geos.push(setColor(bake(bud, M4(x + rnd(-0.08, 0.08), y + hh * rnd(0.45, 0.7), z + rnd(-0.08, 0.08), rnd(-0.5, 0.5), rnd(0, TAU), 0)), tint.clone().multiplyScalar(0.85)));
+          geos.push(setColor(bake(f, M4(x, y + hh, z, rnd(-0.3, 0.3), k * Math.PI / 2 + rnd(-0.35, 0.35), 0)), tint));
         }
       }
     }
-    for (var rb = 0; rb < borderRows.length; rb++) {
-      var rx = borderRows[rb][0], rz = borderRows[rb][1];
-      for (var ri = 0; ri < 12; ri++) {
-        var fx = rx + rnd(-1.5, 1.5), fz = rz + rnd(-1.5, 1.5);
-        if (pathDist(fx, fz) < 1.15 || pondDepth(fx, fz) > 0.05 || nearBed(fx, fz, 0.9)) continue;
+    /* wildflowers: three real clumps, a handful each, clear of paths and bed frames, no overlaps */
+    var placed = [];
+    var clumps = [[-1.6, 6.2], [6.6, 0.8], [-7.2, 8.6]];
+    for (var cb = 0; cb < clumps.length; cb++) {
+      var cn = rndi(4, 6);
+      for (var ci = 0; ci < cn; ci++) {
+        var fx = clumps[cb][0] + rnd(-0.6, 0.6), fz = clumps[cb][1] + rnd(-0.6, 0.6);
+        if (pathDist(fx, fz) < 1.5 || pondDepth(fx, fz) > 0.05 || nearBed(fx, fz, 1.05)) continue;
+        var clash = false;
+        for (var pi = 0; pi < placed.length; pi++) { if (Math.hypot(placed[pi][0] - fx, placed[pi][1] - fz) < 0.26) { clash = true; break; } }
+        if (clash) continue;
+        placed.push([fx, fz]);
         var fy = surface(fx, fz);
-        var fhh = rnd(0.16, 0.32);
+        var fhh = rnd(0.14, 0.26);
         var fkind = Math.random() < 0.6 ? 'daisy' : 'blossom';
         var fgeos = sets[fkind];
         var ftint = new THREE.Color(pick(cols));
-        var fs = rnd(0.11, 0.22);
-        var fst = new THREE.PlaneGeometry(0.02, fhh);
+        var fs = rnd(0.10, 0.18);
+        var fst = new THREE.PlaneGeometry(0.016, fhh);
         fst.translate(0, fhh / 2, 0);
-        fgeos.push(setColor(bake(fst, M4(fx, fy, fz, 0, rnd(0, TAU), 0)), new THREE.Color('#54763c')));
+        fgeos.push(setColor(bake(fst, M4(fx, fy, fz, 0, rnd(0, TAU), 0)), new THREE.Color('#6d8c4e')));
+        leaves(fx, fy, fz, fs);
         for (var fk = 0; fk < 2; fk++) {
           fgeos.push(setColor(bake(new THREE.PlaneGeometry(fs, fs), M4(fx, fy + fhh, fz, rnd(-0.3, 0.3), fk * Math.PI / 2 + rnd(-0.35, 0.35), 0)), ftint));
         }
@@ -1115,7 +1151,7 @@ function bootBahga() {
       if (!sets[key].length) return;
       var g = mergeAll(sets[key]);
       var mat = new THREE.MeshLambertMaterial({
-        map: FLOWER[key], transparent: true, alphaTest: 0.45,
+        map: FLOWER[key], transparent: true, alphaTest: 0.22,
         side: THREE.DoubleSide, vertexColors: true, color: 0xffffff
       });
       var mesh = new THREE.Mesh(g, mat);
@@ -1123,6 +1159,14 @@ function bootBahga() {
       mesh.receiveShadow = true;
       scene.add(mesh);
     });
+    if (leafGeos.length) {
+      var lm = new THREE.Mesh(mergeAll(leafGeos), new THREE.MeshLambertMaterial({
+        map: leafTex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true
+      }));
+      lm.frustumCulled = false;
+      lm.receiveShadow = true;
+      scene.add(lm);
+    }
   })();
 
   /* ---------------------------------------------------------------- lawn patches (breaks up the mid-ground band) */
@@ -1752,8 +1796,8 @@ function bootBahga() {
     setTimeout(function () { btn.textContent = 'احفظي السطر'; }, 1700);
   });
 
-  function openSeeds() { seedSheet.classList.add('on'); updateSeedNote(); }
-  function closeSeeds() { seedSheet.classList.remove('on'); }
+  function openSeeds() { seedSheet.classList.add('on'); document.body.classList.add('seeds'); updateSeedNote(); }
+  function closeSeeds() { seedSheet.classList.remove('on'); document.body.classList.remove('seeds'); }
   $('#closeSeeds').addEventListener('click', closeSeeds);
   $('#bag').addEventListener('click', function () {
     if (seedSheet.classList.contains('on')) closeSeeds(); else openSeeds();
