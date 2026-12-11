@@ -409,17 +409,17 @@
   /* ---------------------------------------------------------------- grass blades */
   (function () {
     var pos = [], nor = [], col = [], uvs = [], stiff = [];
-    var tufts = 6400;
-    var cBase = new THREE.Color('#6d8f4a'), cTip = new THREE.Color('#c2d894');
+    var tufts = 7600;
+    var cBase = new THREE.Color('#6a8c47'), cTip = new THREE.Color('#bcd48c');
     for (var t = 0; t < tufts; t++) {
-      var ang = rnd(0, TAU), rad = Math.sqrt(Math.random()) * 15.0;
+      var ang = rnd(0, TAU), rad = Math.sqrt(Math.random()) * 14.5;
       var bx = Math.cos(ang) * rad, bz = Math.sin(ang) * rad;
       if (pondDepth(bx, bz) > 0.12) continue;
-      var blades = rndi(3, 6);
+      var blades = rndi(4, 6);
       for (var b = 0; b < blades; b++) {
         var ox = bx + rnd(-0.22, 0.22), oz = bz + rnd(-0.22, 0.22);
         var gy = surface(ox, oz);
-        var h = rnd(0.11, 0.27), w = rnd(0.010, 0.019);
+        var h = rnd(0.06, 0.15), w = rnd(0.017, 0.030);
         var la = rnd(0, TAU), lean = rnd(0.05, 0.28);
         var tint = rnd(0.82, 1.18);
         var segs = 3;
@@ -466,8 +466,8 @@
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n' +
         'float wnd=sin(uTime*1.3+position.x*0.5+position.z*0.72)*0.6+sin(uTime*2.4+position.x*1.6+position.z*0.9)*0.25;\n' +
-        'transformed.x+=wnd*0.20*stiff*stiff;\n' +
-        'transformed.z+=wnd*0.11*stiff*stiff;\n');
+        'transformed.x+=wnd*0.085*stiff*stiff;\n' +
+        'transformed.z+=wnd*0.05*stiff*stiff;\n');
     };
     var mesh = new THREE.Mesh(g, mat);
     mesh.frustumCulled = false;
@@ -1028,7 +1028,7 @@
   var LINES = ['كل يوم بيبدأ من أول وجديد، مهما كان امبارح.', 'خدي نفس عميق، الدنيا واسعة.'];
   var lineIdx = 0;
   fetch('lines365.json').then(function (r) { return r.json(); }).then(function (j) {
-    if (Array.isArray(j) && j.length > 20) { LINES = j; lineIdx = dayOfYear() % j.length; showLine(); }
+    if (Array.isArray(j) && j.length > 20) { LINES = j; lineIdx = (window.__forceLine !== undefined ? window.__forceLine : dayOfYear()) % j.length; showLine(); }
   }).catch(function () { });
   function dayOfYear() {
     var now = new Date(), start = new Date(now.getFullYear(), 0, 0);
@@ -1037,10 +1037,7 @@
   function showLine() {
     var el = $('#line');
     el.textContent = LINES[lineIdx % LINES.length];
-    var card = $('#lineCard');
-    card.classList.remove('dim');
-    clearTimeout(showLine._t);
-    showLine._t = setTimeout(function () { card.classList.add('dim'); }, 16000);
+
   }
   $('#nextLine').addEventListener('click', function () { lineIdx = (lineIdx + 1) % LINES.length; showLine(); });
 
@@ -1229,6 +1226,8 @@
     document.body.classList.remove('intro');
     if (location.search.indexOf('night') >= 0) { window.__forceHour = 22; }
     if (location.search.indexOf('day') >= 0) { window.__forceHour = 11; }
+    var mm2 = location.search.match(/[?&]l=(\d+)/);
+    if (mm2) { window.__forceLine = parseInt(mm2[1], 10); }
   }
   /* ---------------------------------------------------------------- boot */
   tickClock();
