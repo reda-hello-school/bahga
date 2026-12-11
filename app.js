@@ -540,8 +540,8 @@ function bootBahga() {
       x.fillStyle = g; x.fillRect(0, 0, 4, 256);
       return new THREE.CanvasTexture(c);
     })();
-    var mDay = new THREE.MeshBasicMaterial({ map: mk('tex/bg-day.jpg', 2), alphaMap: fade, side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false, fog: false });
-    var mNight = new THREE.MeshBasicMaterial({ map: mk('tex/bg-night.jpg', 2), alphaMap: fade, side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    var mDay = new THREE.MeshBasicMaterial({ map: mk('tex/bg-day.jpg', 2), side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false, fog: false });
+    var mNight = new THREE.MeshBasicMaterial({ map: mk('tex/bg-night.jpg', 2), side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false });
     var d1 = new THREE.Mesh(geo, mDay);
     d1.position.y = 6.5; d1.renderOrder = -6; d1.frustumCulled = false;
     scene.add(d1);
@@ -1314,8 +1314,11 @@ function bootBahga() {
       '  float shore=1.0-smoothstep(0.0,0.62,dEdge);',
       '  col=mix(col,uDeep*0.8,shore*0.7);',
       '  col+=vec3(0.05,0.055,0.05)*smoothstep(0.45,0.95,wave)*uRip;',
+      '  float rel=clamp((length(cameraPosition.xz-vW.xz)/uRadius-0.40)/0.95,0.0,1.0);',
+      '  float treef=smoothstep(0.30,1.0,rel);',
+      '  col=mix(col,vec3(0.055,0.085,0.070),treef*0.62);',
+      '  col+=vec3(0.9,0.95,1.0)*pow(max(dot(reflect(-normalize(uSun),n),v),0.0),9.0)*0.10*uRip*(1.0-treef);',
       '  col+=vec3(1.0,0.97,0.9)*spec*0.5*uRip;',
-      '  col+=vec3(0.9,0.95,1.0)*pow(max(dot(reflect(-normalize(uSun),n),v),0.0),9.0)*0.10*uRip;',
       '  float a=1.0-smoothstep(uRadius-0.55,uRadius-0.02,length(vL));',
       '  gl_FragColor=vec4(col,a);',
       '  #include <tonemapping_fragment>',
@@ -2306,7 +2309,7 @@ function bootBahga() {
     waterU.uRip.value = 0.32 + 0.68 * s.dayUp;
     waterU.uDeep.value.copy(new THREE.Color('#0a1c26').lerp(new THREE.Color('#0e2a33'), s.dayUp));
     waterU.uShallow.value.copy(new THREE.Color('#16303a').lerp(new THREE.Color('#2f6a6a'), s.dayUp));
-    waterU.uSky.value.copy(s.hor).lerp(s.top, 0.4);
+    waterU.uSky.value.copy(s.hor).lerp(s.top, 0.62);
     for (var i = 0; i < clouds.length; i++) clouds[i].material.opacity = clamp(s.dayUp * 0.62 + 0.04, 0, 1);
     for (var k = 0; k < lanterns.length; k++) {
       var nightF = 1 - s.dayUp;
