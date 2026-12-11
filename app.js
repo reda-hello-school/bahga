@@ -424,6 +424,7 @@ function bootBahga() {
     load('soil', 1.5, 1.5);
     load('path', 1.4, 11);
     load('bark', 1.6, 2.2);
+    load('stone', 1, 1);
   })();
 
   var LEAF = {};
@@ -662,7 +663,7 @@ function bootBahga() {
         var dc = Math.min(1, tmp.distanceTo(cen) / Math.max(0.001, spread));
         var up = (py - (cen.y - spread * 0.7)) / Math.max(0.001, spread * 1.4);
         up = up < 0 ? 0 : (up > 1 ? 1 : up);
-        var f = 0.52 + 0.36 * dc + 0.24 * up;
+        var f = 0.80 + 0.30 * dc + 0.22 * up;
         set.push(setColor(bake(g, m), new THREE.Color(f, f, f)));
       }
     }
@@ -712,7 +713,7 @@ function bootBahga() {
   (function () {
     var g = mergeAll(trunkGeos);
     var bmap = PHOTO.bark || barkT;
-    var m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: bmap, color: 0xc9bcae, bumpMap: bmap, bumpScale: 0.06 }));
+    var m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: bmap, color: 0xd6cabd, bumpMap: bmap, bumpScale: 0.06 }));
     m.frustumCulled = false;
     m.castShadow = true; m.receiveShadow = true;
     scene.add(m);
@@ -796,8 +797,8 @@ function bootBahga() {
         m4.setPosition(x, y + trunkH * 0.9, z);
         geos.push(setColor(bake(lg, m4), c.clone().multiplyScalar(0.68)));
         var ex = x + dir.x * ll, ey = y + trunkH * 0.9 + dir.y * ll, ez = z + dir.z * ll;
-        for (var c2 = 0; c2 < 2; c2++) {
-          var w = rnd(1.1, 2.0);
+        for (var c2 = 0; c2 < 3; c2++) {
+          var w = rnd(0.75, 1.35);
           var bg = new THREE.SphereGeometry(w, 6, 5);
           geos.push(setColor(bake(bg, M4(ex + rnd(-w * 0.7, w * 0.7), ey + rnd(-w * 0.3, w * 0.8), ez + rnd(-w * 0.7, w * 0.7), 0, 0, 0, 1, 0.78, 1)),
             c.clone().multiplyScalar(rnd(0.82, 1.06))));
@@ -812,10 +813,15 @@ function bootBahga() {
   buildCanopyMask();
 
   /* ---------------------------------------------------------------- flowers */
+  var FLOWER = {
+    daisy: new THREE.TextureLoader().load('tex/flower-daisy.png'),
+    blossom: new THREE.TextureLoader().load('tex/flower-blossom.png')
+  };
+  Object.keys(FLOWER).forEach(function (k) { FLOWER[k].colorSpace = THREE.SRGBColorSpace; FLOWER[k].anisotropy = 4; });
   (function () {
-    var geos = [];
+    var sets = { daisy: [], blossom: [] };
     var beds = [[4.6, 2.2], [-6.4, 4.4], [1.4, -6.2], [8.4, -1.4], [-9.2, -8.6], [-1.2, 6.6], [6.2, 8.6]];
-    var cols = ['#ffffff', '#ffe9f2', '#ffd9e6', '#fff4c9', '#e9d9ff', '#ffe0c2'];
+    var cols = ['#ffffff', '#fff0f6', '#ffe3ee', '#fffbe0', '#f2e8ff', '#ffe9d6'];
     for (var b = 0; b < beds.length; b++) {
       var bc = beds[b];
       for (var i = 0; i < 62; i++) {
@@ -823,28 +829,37 @@ function bootBahga() {
         if (pondDepth(x, z) > 0.05) continue;
         var y = surface(x, z);
         var hh = rnd(0.16, 0.34);
-        var col = new THREE.Color(pick(cols));
-        var s = rnd(0.30, 0.52);
-        // stem
-        var st = new THREE.PlaneGeometry(0.03, hh);
+        var kind = Math.random() < 0.62 ? 'daisy' : 'blossom';
+        var geos = sets[kind];
+        var tint = new THREE.Color(pick(cols));
+        var s = rnd(0.26, 0.46);
+        var st = new THREE.PlaneGeometry(0.022, hh);
         st.translate(0, hh / 2, 0);
-        geos.push(setColor(bake(st, M4(x, y, z, 0, rnd(0, TAU), 0)), new THREE.Color('#4c6f38')));
-        // two crossed petal quads
+        geos.push(setColor(bake(st, M4(x, y, z, 0, rnd(0, TAU), 0)), new THREE.Color('#54763c')));
         for (var k = 0; k < 2; k++) {
           var f = new THREE.PlaneGeometry(s, s);
-          geos.push(setColor(bake(f, M4(x, y + hh, z, 0, k * Math.PI / 2 + rnd(-0.3, 0.3), 0)), col));
+          var tilt = rnd(-0.35, 0.35);
+          geos.push(setColor(bake(f, M4(x, y + hh, z, tilt, k * Math.PI / 2 + rnd(-0.35, 0.35), 0)), tint));
+        }
+        // a bud below the open flower, so the plant reads as a plant
+        if (Math.random() < 0.45) {
+          var bud = new THREE.PlaneGeometry(s * 0.4, s * 0.4);
+          geos.push(setColor(bake(bud, M4(x + rnd(-0.08, 0.08), y + hh * rnd(0.45, 0.7), z + rnd(-0.08, 0.08), rnd(-0.5, 0.5), rnd(0, TAU), 0)), tint.clone().multiplyScalar(0.85)));
         }
       }
     }
-    var g = mergeAll(geos);
-    var mat = new THREE.MeshLambertMaterial({
-      map: flowerTex('#ffffff', '#ffd75e'), transparent: true, alphaTest: 0.4,
-      side: THREE.DoubleSide, vertexColors: true
+    Object.keys(sets).forEach(function (key) {
+      if (!sets[key].length) return;
+      var g = mergeAll(sets[key]);
+      var mat = new THREE.MeshLambertMaterial({
+        map: FLOWER[key], transparent: true, alphaTest: 0.45,
+        side: THREE.DoubleSide, vertexColors: true, color: 0xffffff
+      });
+      var mesh = new THREE.Mesh(g, mat);
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
     });
-    var mesh = new THREE.Mesh(g, mat);
-    mesh.frustumCulled = false;
-    mesh.receiveShadow = true;
-    scene.add(mesh);
   })();
 
   /* ---------------------------------------------------------------- rocks */
@@ -855,11 +870,11 @@ function bootBahga() {
       var x = spots[i][0] + rnd(-0.5, 0.5), z = spots[i][1] + rnd(-0.5, 0.5);
       var y = surface(x, z);
       var s = rnd(0.24, 0.55);
-      var g = new THREE.DodecahedronGeometry(s, 0);
-      var col = new THREE.Color().setHSL(0.09, 0.06, rnd(0.42, 0.62));
+      var g = new THREE.DodecahedronGeometry(s, 1);
+      var col = new THREE.Color().setHSL(0.09, 0.05, rnd(0.74, 0.94));
       geos.push(setColor(bake(g, M4(x, y + s * 0.45, z, rnd(0, 1), rnd(0, TAU), rnd(0, 1), 1, rnd(0.6, 0.85), 1)), col));
     }
-    var mesh = new THREE.Mesh(mergeAll(geos), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    var mesh = new THREE.Mesh(mergeAll(geos), new THREE.MeshLambertMaterial({ map: PHOTO.stone || null, bumpMap: PHOTO.stone || null, bumpScale: 0.05, vertexColors: true, flatShading: true }));
     mesh.frustumCulled = false;
     scene.add(mesh);
   })();
@@ -912,11 +927,11 @@ function bootBahga() {
       var rr = POND.r + rnd(0.35, 0.7);
       var x = POND.x + Math.cos(ang) * rr, z = POND.z + Math.sin(ang) * rr;
       var s = rnd(0.16, 0.34);
-      var dg = new THREE.DodecahedronGeometry(s, 0);
+      var dg = new THREE.DodecahedronGeometry(s, 1);
       stones.push(setColor(bake(dg, M4(x, surface(x, z) + s * 0.4, z, rnd(0, 2), rnd(0, TAU), rnd(0, 2), 1, 0.7, 1)),
-        new THREE.Color().setHSL(0.08, 0.05, rnd(0.45, 0.66))));
+        new THREE.Color().setHSL(0.08, 0.05, rnd(0.76, 0.95))));
     }
-    var sm = new THREE.Mesh(mergeAll(stones), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    var sm = new THREE.Mesh(mergeAll(stones), new THREE.MeshLambertMaterial({ map: PHOTO.stone || null, bumpMap: PHOTO.stone || null, bumpScale: 0.05, vertexColors: true, flatShading: true }));
     sm.frustumCulled = false;
     scene.add(sm);
   })();
