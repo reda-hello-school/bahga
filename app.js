@@ -938,12 +938,12 @@ function bootBahga() {
     // rim stones
     var stones = [];
     for (var k = 0; k < 34; k++) {
-      var ang = (k / 34) * TAU + rnd(-0.04, 0.04);
-      var rr = POND.r + rnd(0.35, 0.7);
+      var ang = (k / 34) * TAU;
+      var rr = POND.r + 0.5;
       var x = POND.x + Math.cos(ang) * rr, z = POND.z + Math.sin(ang) * rr;
-      var s = rnd(0.16, 0.34);
+      var s = 0.26 + (k % 2) * 0.03;
       var dg = new THREE.DodecahedronGeometry(s, 1);
-      stones.push(setColor(bake(dg, M4(x, surface(x, z) + s * 0.4, z, rnd(0, 2), rnd(0, TAU), rnd(0, 2), 1, 0.7, 1)),
+      stones.push(setColor(bake(dg, M4(x, surface(x, z) + s * 0.35, z, 0, ang, 0, 1, 0.75, 1)),
         new THREE.Color().setHSL(0.08, 0.05, rnd(0.76, 0.95))));
     }
     var sm = new THREE.Mesh(mergeAll(stones), new THREE.MeshLambertMaterial({ map: PHOTO.stone || null, bumpMap: PHOTO.stone || null, bumpScale: 0.05, vertexColors: true, flatShading: true }));
@@ -973,7 +973,20 @@ function bootBahga() {
 
     var postMat = new THREE.MeshLambertMaterial({ color: 0x4a4a52 });
     var glassMat = new THREE.MeshLambertMaterial({ color: 0xfff0c0, emissive: 0xffcf7a, emissiveIntensity: 0.0 });
-    var spots = [[6.4, 6.4], [-7.4, -0.6], [0.6, -9.4]];
+    var spots = [];
+    var SIDES = [1.65, -1.65];
+    var NPOST = 6;
+    for (var pi = 0; pi < NPOST; pi++) {
+      var tt = 0.06 + (pi / (NPOST - 1)) * 0.88;
+      var pc = pathCurve.getPoint(tt);
+      var pt = pathCurve.getTangent(tt);
+      var nx = -pt.z, nz = pt.x;
+      var nl = Math.hypot(nx, nz) || 1;
+      for (var si = 0; si < 2; si++) {
+        var off = SIDES[si];
+        spots.push([pc.x + (nx / nl) * off, pc.z + (nz / nl) * off, Math.atan2(-nx / nl, -nz / nl)]);
+      }
+    }
     for (var i = 0; i < spots.length; i++) {
       var x = spots[i][0], z = spots[i][1], y = surface(x, z);
       var g = new THREE.Group();
@@ -986,6 +999,7 @@ function bootBahga() {
       var pl = new THREE.PointLight(0xffc477, 0, 9, 2);
       pl.position.y = 1.86; g.add(pl);
       g.position.set(x, y, z);
+      if (spots[i][2] !== undefined) g.rotation.y = spots[i][2];
       scene.add(g);
       var pool = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), new THREE.MeshBasicMaterial({
         map: warmPoolTex(), transparent: true, depthWrite: false, opacity: 0, blending: THREE.AdditiveBlending
