@@ -757,8 +757,7 @@ function bootBahga() {
       '  float r=sin(vW.x*3.0+uTime*1.2)*0.5+sin(vW.z*2.6-uTime*0.9)*0.5+sin((vW.x+vW.z)*5.4+uTime*1.9)*0.35;',
       '  vec3 col=mix(uDeep,uShallow,0.42+0.22*r);',
       '  col=mix(col,uSky,clamp(fres*0.62,0.0,0.62));',
-      '  float g=pow(max(0.0,sin(r*2.2+uTime*1.6)),26.0)*0.5;',
-      '  col+=vec3(g);',
+      '  col+=vec3(0.045)*smoothstep(0.55,1.0,r);',
       '  gl_FragColor=vec4(col,1.0);',
       '  #include <colorspace_fragment>',
       '}'
