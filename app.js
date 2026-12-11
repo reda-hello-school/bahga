@@ -404,10 +404,47 @@ function bootBahga() {
     dappleU.mask.value = t2;
   }
 
+  /* painted surfaces carry their own light: kill the engine's direct light and
+     show the texture itself, then tint it with material.color for the hour */
+  var PAINTMATS = [];
+  function makePainted(mat, on, baseHex) {
+    var u = { value: on ? 1 : 0 };
+    mat.userData.uPaint = u;
+    var prev = mat.onBeforeCompile;
+    mat.onBeforeCompile = function (sh) {
+      if (prev) prev(sh);
+      sh.uniforms.uPaint = u;
+      sh.fragmentShader = 'uniform float uPaint;\n' + sh.fragmentShader;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>',
+        '#include <lights_fragment_end>\n' +
+        '  reflectedLight.directDiffuse *= (1.0 - uPaint);\n' +
+        '  reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, diffuseColor.rgb, uPaint);\n');
+    };
+    mat.needsUpdate = true;
+    if (on) {
+      var c = new THREE.Color(baseHex === undefined ? 0xffffff : baseHex);
+      PAINTMATS.push({ mat: mat, base: c });
+      mat.color.copy(c);
+    }
+  }
+  function updatePaintedTint(s) {
+    if (!PAINTMATS.length) return;
+    var up = clamp(s.dayUp, 0, 1);
+    var warm = (typeof s.warm === 'number') ? s.warm : 0;
+    var pw = (typeof window.__paintWarm === 'number') ? window.__paintWarm : 0.0;
+    var tr = lerp(0.46, 1.0, up) * (1 + 0.10 * warm + 0.10 * pw);
+    var tg = lerp(0.52, 1.0, up) * (1 + 0.02 * warm + 0.02 * pw);
+    var tb = lerp(0.66, 1.0, up) * (1 - 0.10 * warm - 0.10 * pw);
+    for (var i = 0; i < PAINTMATS.length; i++) {
+      var m = PAINTMATS[i];
+      m.mat.color.setRGB(m.base.r * tr, m.base.g * tg, m.base.b * tb);
+    }
+  }
+
   function applyDapple(sh) {
     sh.uniforms.uDapple = dappleU.tex;
     sh.uniforms.uDappleMask = dappleU.mask;
-    sh.uniforms.uDappleUp = dappleU.up;
+    sh.uniforms.uDappleUp = sh.uniforms.uDappleUp || dappleU.up;
     sh.uniforms.uDappleT = uTime;
     sh.vertexShader = 'varying vec3 vDapW;\n' + sh.vertexShader;
     sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>',
@@ -429,12 +466,17 @@ function bootBahga() {
      needs to move. Keys are the logical names used at the call sites. */
   var TEX = {
     'grass': 'grass', 'soil': 'soil', 'path': 'path', 'stone': 'stone', 'bark': 'bark',
-    'lawn2': 'lawn2', 'soil2': 'soil2', 'path2': 'path2', 'stone2': 'stone2', 'bark2': 'bark2',
+    'lawn2': { file: 'lawn2-painted', painted: true },
+    'soil2': { file: 'soil2-painted', painted: true },
+    'path2': { file: 'path2-painted', painted: true },
+    'stone2': 'stone2', 'bark2': 'bark2',
     'wood': 'wood', 'wood2': 'wood2', 'metal': 'metal', 'metal2': 'metal2',
     'leafinner': 'leafinner', 'grassblade': 'grassblade',
     'leaf-green': 'leaf-green', 'leaf-pink': 'leaf-pink', 'leaf-purple': 'leaf-purple',
     'flower-daisy': 'flower-daisy', 'flower-blossom': 'flower-blossom',
-    'bg-day': 'bg-day', 'bg-night': 'bg-night',
+    'bg-day': { file: 'bg-day-painted', painted: true },
+    'bg-night': 'bg-night',
+    'stone-wall': 'stone-wall',
     'prop-bench': 'prop-bench', 'prop-lamp': 'prop-lamp',
     'plant-rose': 'plant-rose', 'plant-daisy2': 'plant-daisy2', 'plant-cluster': 'plant-cluster',
     'plant-tomato': 'plant-tomato', 'plant-basil': 'plant-basil', 'plant-jasmine': 'plant-jasmine',
@@ -442,7 +484,9 @@ function bootBahga() {
     'foliage-rose': 'foliage-rose', 'foliage-euca': 'foliage-euca',
     'tool-dig': 'tool-dig'
   };
-  function tx(name) { return 'tex/' + (TEX[name] || name) + '.webp'; }
+  function texFile(name) { var v = TEX[name]; return (v && typeof v === 'object') ? v.file : (v || name); }
+  function painted(name) { var v = TEX[name]; return !!(v && typeof v === 'object' && v.painted); }
+  function tx(name) { return 'tex/' + texFile(name) + '.webp'; }
   /* the dig tool is an <img> in the page, so it is pointed at the table too */
   (function () { var d = document.getElementById('digTool'); if (d) d.src = tx('tool-dig'); })();
 
@@ -605,13 +649,16 @@ function bootBahga() {
     t.anisotropy = 4;
     lawnDet = t;
   })();
+  var groundDapU = { value: 1 }, groundDetAmt = { value: 0.42 };
   groundMesh.material.onBeforeCompile = function (sh) {
     sh.uniforms.uDet = { value: lawnDet };
-    sh.fragmentShader = 'uniform sampler2D uDet;\n' + sh.fragmentShader;
+    sh.uniforms.uDappleUp = groundDapU;
+    sh.uniforms.uDetAmt = groundDetAmt;
+    sh.fragmentShader = 'uniform sampler2D uDet;\nuniform float uDetAmt;\n' + sh.fragmentShader;
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
       '#include <map_fragment>\n' +
       'vec3 dcol = texture2D(uDet, vMapUv * 0.235 + vec2(0.13, 0.57)).rgb;\n' +
-      'diffuseColor.rgb *= mix(vec3(1.0), dcol * 1.45, 0.42);\n');
+      'diffuseColor.rgb *= mix(vec3(1.0), dcol * 1.45, uDetAmt);\n');
     applyDapple(sh);
   };
   if (PHOTO.lawn2 || PHOTO.grass) {
@@ -620,6 +667,16 @@ function bootBahga() {
     groundMesh.material.bumpScale = 0.035;
     groundMesh.material.color.setHex(0xe6e6e6);
     groundMesh.material.needsUpdate = true;
+  }
+  if (painted('lawn2')) {
+    /* a painted lawn has no height map and no dapple of its own: the paint carries both */
+    groundMesh.material.vertexColors = false;
+    groundMesh.material.bumpMap = null;
+    groundMesh.material.bumpScale = 0;
+    if (groundMesh.material.map) { groundMesh.material.map.repeat.set(26, 26); }
+    groundDetAmt.value = 0.10;
+    groundDapU.value = 0;
+    makePainted(groundMesh.material, true, 0xffffff);
   }
   groundMesh.material.needsUpdate = true;
 
@@ -717,6 +774,10 @@ function bootBahga() {
     g.computeVertexNormals();
     var mat = new THREE.MeshLambertMaterial({ map: PHOTO.path2 || PHOTO.path || pathTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, alphaMap: pathAlphaTex(), vertexColors: true });
     mat.color.setHex(0xffffff);
+    if (painted('path2')) {
+      mat.vertexColors = false;
+      makePainted(mat, true, 0xffffff);
+    }
     var m = new THREE.Mesh(g, mat);
     m.renderOrder = 1;
     scene.add(m);
@@ -1710,6 +1771,13 @@ function bootBahga() {
     var dugMap = PHOTO.soil || soilMap;
     var matEmpty = new THREE.MeshLambertMaterial({ map: soilMap, color: 0xf4ece0, bumpMap: soilMap, bumpScale: 0.34, vertexColors: true });
     var matDug = new THREE.MeshLambertMaterial({ map: dugMap, color: 0xc9b49a, bumpMap: dugMap, bumpScale: 0.44, vertexColors: true });
+    if (painted('soil2')) {
+      [matEmpty, matDug].forEach(function (m2, k2) {
+        m2.vertexColors = false;
+        m2.bumpMap = null; m2.bumpScale = 0;
+        makePainted(m2, true, k2 === 0 ? 0xffffff : 0xe4d6c2);
+      });
+    }
     for (var i = 0; i < PLOTS.length; i++) {
       var x = PLOTS[i][0], z = PLOTS[i][1], y = surface(x, z);
       var g = new THREE.PlaneGeometry(1.24, 1.24, 9, 9);
@@ -2314,6 +2382,8 @@ function bootBahga() {
     var ang0 = ((hour - 6) / 12) * Math.PI;
     var sunEl = Math.sin(ang0);
     var warm = clamp(1 - Math.max(sunEl, 0) * 1.7, 0, 1);
+    updatePaintedTint({ dayUp: s.dayUp, warm: warm });
+    groundDapU.value = painted('lawn2') ? 0 : dappleU.up.value;
     sun.intensity = lerp(0.26, 2.6, s.dayUp) * (1 - warm * 0.3);
     var dayCol = new THREE.Color('#fff6e6').lerp(new THREE.Color('#ff9a55'), warm * 0.9);
     sun.color.copy(new THREE.Color('#8fa6d8').lerp(dayCol, s.dayUp));
@@ -2923,6 +2993,8 @@ function bootBahga() {
   var enterBtn = $('#enter');
   if (enterBtn && window.__texDone) { enterBtn.disabled = false; enterBtn.removeAttribute('aria-disabled'); }
 
+  /* test hook: ?pwarm=0|1 warms the painted surfaces toward the sky */
+  (function () { var m = location.search.match(/[?&]pwarm=([0-9.]+)/); if (m) window.__paintWarm = parseFloat(m[1]); })();
   /* test hook: ?go skips the intro gate */
   if (location.search.indexOf('go') >= 0) {
     $('#gate').style.display = 'none';
