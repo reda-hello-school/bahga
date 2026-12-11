@@ -452,14 +452,21 @@ function bootBahga() {
     t.anisotropy = 4;
     LEAF[k] = t;
   });
-  /* photographic foliage: the keyed plant cut-outs, used as canopy cards */
+  /* photographic foliage: canopy cut-outs + a seamless leaf interior */
   var FOLIAGE = {};
-  ['rose', 'jasmine', 'basil'].forEach(function (k) {
-    var t = new THREE.TextureLoader().load('tex/plant-' + k + '.png');
+  [['broad', 'foliage-broad'], ['jacar', 'foliage-jacar'], ['rose', 'foliage-rose'], ['euca', 'foliage-euca']].forEach(function (p) {
+    var t = new THREE.TextureLoader().load('tex/' + p[1] + '.png');
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
-    FOLIAGE[k] = t;
+    FOLIAGE[p[0]] = t;
   });
+  (function () {
+    var t = new THREE.TextureLoader().load('tex/leafinner.jpg');
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    FOLIAGE.inner = t;
+  })();
 
   /* ---------------------------------------------------------------- outer ground ring */
   (function () {
@@ -732,7 +739,7 @@ function bootBahga() {
   /* ---------------------------------------------------------------- trees */
   var trees = [];          // collision + shadow blobs
   var trunkGeos = [];
-  var leafSets = { green: [], purple: [], pink: [] };
+  var leafSets = { broad: [], jacar: [], rose: [], euca: [], inner: [] };
 
   function addBranch(list, tips, x, y, z, dir, len, rad, depth, opts) {
     var d = dir.clone().normalize();
@@ -766,7 +773,8 @@ function bootBahga() {
     var start = new THREE.Vector3(rnd(-0.06, 0.06), 1, rnd(-0.06, 0.06)).normalize();
     var depth = opts.depth || 3;
     addBranch(trunkGeos, tips, cx, baseY, cz, start, h * (opts.trunkFrac || 0.30), trunkR, depth, opts);
-    var set = leafSets[opts.palette] || leafSets.green;
+    var species = opts.species || 'broad';
+    var set = leafSets[species] || leafSets.broad;
     var i, k;
     var cen = new THREE.Vector3();
     for (i = 0; i < tips.length; i++) cen.add(tips[i].p);
@@ -774,29 +782,36 @@ function bootBahga() {
     var spread = 0.6;
     for (i = 0; i < tips.length; i++) spread = Math.max(spread, tips[i].p.distanceTo(cen));
     var wide = opts.wide || 1.0, tall = opts.tall || 1.0;
-    var cards = opts.cards || 16;
+    var perTip = opts.cards || 3;
     var leafScale = opts.leafScale || 1.0;
     var tmp = new THREE.Vector3();
     for (i = 0; i < tips.length; i++) {
       var tp = tips[i].p, sz = tips[i].s;
-      for (k = 0; k < cards; k++) {
+      for (k = 0; k < perTip; k++) {
         var g = new THREE.PlaneGeometry(1, 1);
-        var rr = Math.pow(Math.random(), 0.55);
-        var px = tp.x + rnd(-1, 1) * sz * 0.85 * wide * rr;
-        var py = tp.y + rnd(-1, 1) * sz * 0.60 * tall * rr;
-        var pz = tp.z + rnd(-1, 1) * sz * 0.85 * wide * rr;
-        var sc = sz * rnd(0.45, 0.92) * leafScale;
-        var m = M4(px, py, pz, rnd(-0.65, 0.65), rnd(0, TAU), rnd(-0.65, 0.65), sc, sc, sc);
+        var rr = Math.pow(Math.random(), 0.5);
+        var px = tp.x + rnd(-1, 1) * sz * 0.7 * wide * rr;
+        var py = tp.y + rnd(-1, 1) * sz * 0.5 * tall * rr;
+        var pz = tp.z + rnd(-1, 1) * sz * 0.7 * wide * rr;
+        var sc = sz * rnd(2.0, 2.8) * leafScale;
+        var flip = Math.random() < 0.5 ? -1 : 1;
+        var m = M4(px, py, pz, rnd(-0.35, 0.35), rnd(0, TAU), rnd(-0.35, 0.35), sc * flip, sc, sc);
         tmp.set(px, py, pz);
         var dc = Math.min(1, tmp.distanceTo(cen) / Math.max(0.001, spread));
         var up = (py - (cen.y - spread * 0.7)) / Math.max(0.001, spread * 1.4);
         up = up < 0 ? 0 : (up > 1 ? 1 : up);
-        var f = 0.80 + 0.30 * dc + 0.22 * up;
-        var tintC = (opts.palette === 'purple')
-          ? new THREE.Color(f * 0.82, f * 0.62, f * 1.06)
-          : new THREE.Color(f, f, f);
-        set.push(setColor(bake(g, m), tintC));
+        var f = 0.88 + 0.10 * dc + 0.06 * up;
+        set.push(setColor(bake(g, m), new THREE.Color(f, f, f)));
       }
+    }
+    // inner mass: the seamless leaf interior, a couple of big cards so the middle is not a blown-up photo
+    for (k = 0; k < 2; k++) {
+      var ig = new THREE.PlaneGeometry(1, 1);
+      var isc = spread * rnd(1.5, 2.1);
+      var im2 = M4(cen.x + rnd(-0.3, 0.3), cen.y + rnd(-0.2, 0.4), cen.z + rnd(-0.3, 0.3),
+        rnd(-0.3, 0.3), rnd(0, TAU), rnd(-0.3, 0.3), isc, isc * 0.8, isc);
+      var fv = rnd(0.62, 0.78);
+      leafSets.inner.push(setColor(bake(ig, im2), new THREE.Color(fv, fv, fv)));
     }
     trees.push({ x: cx, z: cz, r: trunkR * 2.6 });
     treeShadows.push({ x: cx, z: cz, r: Math.max(1.5, spread * 1.15) });
@@ -808,19 +823,19 @@ function bootBahga() {
   var TYPE_BLOSSOM = { depth: 3, trunkFrac: 0.30, wide: 1.05, tall: 0.95, cards: 17 };
   function mix(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in b) o[k] = b[k]; return o; }
 
-  addTree(3.2, -3.4, mix(TYPE_SPREAD, { h: 6.6, palette: 'green', leafScale: 1.15, trunkR: 0.30 }));
-  addTree(-8.6, 2.6, mix(TYPE_TALL, { h: 8.4, palette: 'green', leafScale: 1.0, trunkR: 0.34 }));
-  addTree(-5.2, -12.4, mix(TYPE_SPREAD, { h: 6.2, palette: 'green', leafScale: 1.1, trunkR: 0.28 }));
-  addTree(9.8, -8.6, mix(TYPE_TALL, { h: 7.6, palette: 'green', leafScale: 0.95, trunkR: 0.24 }));
-  addTree(11.2, 4.6, mix(TYPE_SPREAD, { h: 5.2, palette: 'green', leafScale: 1.0, trunkR: 0.22 }));
-  addTree(-12.4, -4.2, mix(TYPE_TALL, { h: 6.8, palette: 'green', leafScale: 0.9, trunkR: 0.24 }));
-  addTree(-3.4, 9.6, mix(TYPE_BLOSSOM, { h: 4.6, palette: 'pink', leafScale: 0.9, trunkR: 0.19 }));
-  addTree(10.9, 15.6, mix(TYPE_BLOSSOM, { h: 4.8, palette: 'pink', leafScale: 0.9, trunkR: 0.19 }));
-  addTree(-14.2, 10.4, mix(TYPE_SPREAD, { h: 5.4, palette: 'purple', leafScale: 0.95, trunkR: 0.22 }));
-  addTree(13.6, -13.4, mix(TYPE_TALL, { h: 6.2, palette: 'purple', leafScale: 0.9, trunkR: 0.22 }));
-  addTree(6.6, 9.2, mix(TYPE_SPREAD, { h: 5.8, palette: 'purple', leafScale: 1.05, trunkR: 0.26, cards: 22 }));
-  addTree(-7.8, -6.4, mix(TYPE_TALL, { h: 6.6, palette: 'purple', leafScale: 1.0, trunkR: 0.24, cards: 20 }));
-  addTree(0.6, -16.4, mix(TYPE_SPREAD, { h: 5.0, palette: 'green', leafScale: 0.95, trunkR: 0.2 }));
+  addTree(3.2, -3.4, mix(TYPE_SPREAD, { h: 6.6, species: 'broad', leafScale: 1.15, trunkR: 0.30 }));
+  addTree(-8.6, 2.6, mix(TYPE_TALL, { h: 8.4, species: 'broad', leafScale: 1.0, trunkR: 0.34 }));
+  addTree(-5.2, -12.4, mix(TYPE_SPREAD, { h: 6.2, species: 'broad', leafScale: 1.1, trunkR: 0.28 }));
+  addTree(9.8, -8.6, mix(TYPE_TALL, { h: 7.6, species: 'broad', leafScale: 0.95, trunkR: 0.24 }));
+  addTree(11.2, 4.6, mix(TYPE_SPREAD, { h: 5.4, species: 'euca', leafScale: 1.05, trunkR: 0.22 }));
+  addTree(-12.4, -4.2, mix(TYPE_TALL, { h: 6.8, species: 'broad', leafScale: 0.9, trunkR: 0.24 }));
+  addTree(-3.4, 9.6, mix(TYPE_BLOSSOM, { h: 4.6, species: 'rose', leafScale: 0.9, trunkR: 0.19 }));
+  addTree(10.9, 15.6, mix(TYPE_BLOSSOM, { h: 4.8, species: 'rose', leafScale: 0.9, trunkR: 0.19 }));
+  addTree(-14.2, 10.4, mix(TYPE_SPREAD, { h: 5.4, species: 'jacar', leafScale: 0.95, trunkR: 0.22 }));
+  addTree(13.6, -13.4, mix(TYPE_TALL, { h: 6.2, species: 'jacar', leafScale: 0.9, trunkR: 0.22 }));
+  addTree(6.6, 9.2, mix(TYPE_SPREAD, { h: 5.8, species: 'jacar', leafScale: 1.05, trunkR: 0.26, cards: 4 }));
+  addTree(-7.8, -6.4, mix(TYPE_TALL, { h: 6.6, species: 'jacar', leafScale: 1.0, trunkR: 0.24, cards: 4 }));
+  addTree(0.6, -16.4, mix(TYPE_SPREAD, { h: 5.0, species: 'broad', leafScale: 0.95, trunkR: 0.2 }));
 
   /* bushes */
   (function () {
@@ -876,17 +891,13 @@ function bootBahga() {
     scene.add(mesh);
   })();
 
-  var leafPalettes = {
-    green: ['#4d7a38', '#3d6530', '#5e8c46', '#345a27', '#6b9850', '#446f33'],
-    purple: ['#6a5a9a', '#584a86', '#7c6cb0', '#4a3d74', '#8676bb', '#5f4f92'],
-    pink: ['#c9709a', '#b85f8a', '#dc8cb2', '#a9527c', '#e6a0c0', '#c06490']
-  };
+  var leafPalettes = {};
   Object.keys(leafSets).forEach(function (key) {
     if (!leafSets[key].length) return;
     var g = mergeAll(leafSets[key]);
     var mat = new THREE.MeshLambertMaterial({
-      map: (key === 'pink' ? (FOLIAGE.jasmine || LEAF[key]) : (FOLIAGE.rose || LEAF[key])),
-      transparent: true, alphaTest: 0.35,
+      map: FOLIAGE[key] || FOLIAGE.broad,
+      transparent: true, alphaTest: key === 'inner' ? 0.0 : 0.28,
       side: THREE.DoubleSide, color: 0xffffff, vertexColors: true
     });
     mat.onBeforeCompile = function (sh) {
