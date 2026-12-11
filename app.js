@@ -2854,7 +2854,9 @@ function bootBahga() {
   fetch('lines365.json?v=9').then(function (r) { return r.json(); }).then(function (j) {
     if (Array.isArray(j) && j.length > 20) { LINES = j; lineIdx = (window.__forceLine !== undefined ? window.__forceLine : dayOfYear()) % j.length; showLine(); }
   }).catch(function () { });
-  if (store.d.lineIdx !== null && store.d.lineIdx !== undefined) lineIdx = store.d.lineIdx;
+  /* a stored null is not a value: fall back to the day's line rather than trusting it */
+  if (typeof store.d.lineIdx === 'number' && isFinite(store.d.lineIdx)) lineIdx = store.d.lineIdx;
+  else lineIdx = 0;
   function dayOfYear() {
     var now = new Date(), start = new Date(now.getFullYear(), 0, 0);
     return Math.floor((now - start) / 86400000);
@@ -2874,8 +2876,12 @@ function bootBahga() {
   function showLine() {
     var el = $('#line'), L = activeList();
     if (!el) return;
+    /* a stored null or a NaN index must never leave the box empty: treat it as absent */
+    if (typeof lineIdx !== 'number' || !isFinite(lineIdx)) lineIdx = 0;
     if (!L || !L.length) { el.textContent = FALLBACK_LINE; return; }
-    el.textContent = L[lineIdx % L.length];
+    var txt = L[lineIdx % L.length];
+    if (txt === undefined || txt === null || txt === '') txt = L[0] || FALLBACK_LINE;
+    el.textContent = txt;
     var nb = $('#nextLine'), mb = $('#modeBtn');
     if (nb) nb.textContent = SET_NEXT_LABEL[lineMode] || 'سطر تاني';
     if (mb) mb.textContent = SET_NEXT[lineMode] || 'أمثال';
