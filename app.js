@@ -537,6 +537,7 @@ function bootBahga() {
 
   /* ---------------------------------------------------------------- horizon backdrop */
   var BG = { day: null, night: null };
+  var FOLIAGEMATS = [];   /* grass + leaf materials, dimmed at night */
   (function () {
     /* full wrap: the painted sky is a cylinder that closes all the way round the scene,
        tall enough that neither its top nor its bottom edge can enter the frame, with a
@@ -893,7 +894,6 @@ function bootBahga() {
   var trees = [];          // collision + shadow blobs
   var trunkGeos = [];
   var leafSets = { broad: [], jacar: [], rose: [], euca: [], inner: [] };
-  var FOLIAGEMATS = [];
 
   function addBranch(list, tips, x, y, z, dir, len, rad, depth, opts) {
     var d = dir.clone().normalize();
