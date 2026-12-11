@@ -445,6 +445,8 @@ function bootBahga() {
     load('stone2', 1, 1);
     load('metal', 2, 2);
     load('wood', 1, 1);
+    load('wood2', 1, 1);
+    load('metal2', 1.5, 1.5);
   })();
 
   var LEAF = {};
@@ -1080,7 +1082,7 @@ function bootBahga() {
   /* ---------------------------------------------------------------- bench + lanterns */
   var lanterns = [];
   (function () {
-    var woodMap = PHOTO.wood || null;
+    var woodMap = PHOTO.wood2 || PHOTO.wood || null;
     var wood = new THREE.MeshLambertMaterial({ map: woodMap, color: woodMap ? 0xffffff : 0x8a5f3c });
     var grp = new THREE.Group();
     function box(w, h, d, x, y, z, rx) {
@@ -1094,12 +1096,29 @@ function bootBahga() {
     box(0.07, 0.44, 0.44, 0.68, 0.22, 0);
     box(0.06, 0.52, 0.06, -0.68, 0.72, -0.26, -0.16);
     box(0.06, 0.52, 0.06, 0.68, 0.72, -0.26, -0.16);
-    grp.position.set(3.6, surface(3.6, 3.4), 3.4);
-    grp.rotation.y = -2.5;
-    scene.add(grp);
+    var bTex = new THREE.TextureLoader().load('tex/prop-bench.png');
+    bTex.colorSpace = THREE.SRGBColorSpace;
+    bTex.anisotropy = 4;
+    var bMat = new THREE.MeshLambertMaterial({ map: bTex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, color: 0xffffff });
+    var bH = 1.55, bW = bH * (1024 / 636);
+    var bx = 3.6, bz = 3.4, by = surface(bx, bz);
+    var bb = new THREE.Mesh(new THREE.PlaneGeometry(bW, bH), bMat);
+    bb.position.set(bx, by + bH / 2 - 0.04, bz);
+    bb.rotation.y = -2.55;
+    scene.add(bb);
+    var shTex = softDiscTex(0.5);
+    var bs = new THREE.Mesh(new THREE.PlaneGeometry(bW * 0.95, bW * 0.34), new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false, color: 0x141a10, opacity: 0.55 }));
+    bs.rotation.x = -Math.PI / 2;
+    bs.position.set(bx, by + 0.03, bz);
+    bs.renderOrder = 3;
+    scene.add(bs);
 
-    var metalMap = PHOTO.metal || null;
-    var postMat = new THREE.MeshLambertMaterial({ map: metalMap, color: metalMap ? 0xbfc3c8 : 0x4a4a52 });
+    var metalMap = PHOTO.metal2 || PHOTO.metal || null;
+    var postMat = new THREE.MeshLambertMaterial({ map: metalMap, color: metalMap ? 0xffffff : 0x4a4a52 });
+    var lampTex = new THREE.TextureLoader().load('tex/prop-lamp.png');
+    lampTex.colorSpace = THREE.SRGBColorSpace;
+    lampTex.anisotropy = 4;
+    var lampMat = new THREE.MeshLambertMaterial({ map: lampTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, color: 0xffffff });
     var glassMat = new THREE.MeshLambertMaterial({ color: 0xdfe3e6, emissive: 0xffcf7a, emissiveIntensity: 0.0, transparent: true, opacity: 0.92 });
     var spots = [];
     var SIDES = [1.05, -1.05];
@@ -1135,18 +1154,13 @@ function bootBahga() {
     for (var i = 0; i < spots.length; i++) {
       var x = spots[i][0], z = spots[i][1], y = surface(x, z);
       var g = new THREE.Group();
-      var post = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.085, 1.9, 12), postMat);
-      post.position.y = 0.95; g.add(post);
-      var base = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.13, 0.14, 12), postMat);
-      base.position.y = 0.07; g.add(base);
-      var collar = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.05, 12), postMat);
-      collar.position.y = 1.74; g.add(collar);
-      var cap = new THREE.Mesh(new THREE.ConeGeometry(0.185, 0.17, 12), postMat);
-      cap.position.y = 2.02; g.add(cap);
-      var glass = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), glassMat.clone());
-      glass.position.y = 1.86; g.add(glass);
+      var PH = 2.35, PW = PH * (90 / 640);
+      var cardA = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), lampMat);
+      cardA.position.y = PH / 2 - 0.03; g.add(cardA);
+      var cardB = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), lampMat);
+      cardB.position.y = PH / 2 - 0.03; cardB.rotation.y = Math.PI / 2; g.add(cardB);
       var pl = new THREE.PointLight(0xffc477, 0, 9, 2);
-      pl.position.y = 1.86; g.add(pl);
+      pl.position.y = 1.95; g.add(pl);
       g.position.set(x, y, z);
       if (spots[i][2] !== undefined) g.rotation.y = spots[i][2];
       scene.add(g);
@@ -1161,10 +1175,10 @@ function bootBahga() {
       var glow = new THREE.Sprite(new THREE.SpriteMaterial({
         map: glowTex(), color: 0xffd79a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending
       }));
-      glow.position.set(x, y + 1.86, z);
-      glow.scale.set(1.7, 1.7, 1.7);
+      glow.position.set(x, y + 1.95, z);
+      glow.scale.set(1.25, 1.25, 1.25);
       scene.add(glow);
-      lanterns.push({ glass: glass, light: pl, pool: pool, glow: glow });
+      lanterns.push({ light: pl, pool: pool, glow: glow });
     }
   })();
 
@@ -1798,7 +1812,6 @@ function bootBahga() {
     for (var li = 0; li < lanterns.length; li++) {
       var LO = lanterns[li];
       if (LO.light) LO.light.intensity = 2.1 * litN;
-      if (LO.glass && LO.glass.material) LO.glass.material.emissiveIntensity = 1.7 * litN;
       if (LO.pool) LO.pool.material.opacity = 0.8 * litN;
       if (LO.glow) LO.glow.material.opacity = 0.9 * litN;
     }
