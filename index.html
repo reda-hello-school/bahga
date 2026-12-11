@@ -68,6 +68,8 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('cont
     overflow-wrap:anywhere;word-break:normal;color:#16212c}
   body.night #lineCard{background:rgba(10,16,28,.86);border-color:rgba(150,180,220,.26);box-shadow:0 8px 26px rgba(0,0,0,.45)}
   body.night #line{color:#eef3fb}
+  #modeBtn{pointer-events:auto;font:inherit;font-size:12.5px;font-weight:700;padding:6px 14px;border-radius:999px;border:1px solid rgba(23,34,46,.18);background:rgba(255,255,255,.55);color:#16212c;cursor:pointer;margin-inline-end:8px}
+  body.night #modeBtn{background:rgba(255,255,255,.10);border-color:rgba(150,180,220,.28);color:#eef3fb}
   #nextLine{pointer-events:auto;font:inherit;font-size:12.5px;font-weight:600;padding:6px 18px;border-radius:999px;
     border:1px solid rgba(23,34,46,.22);background:rgba(255,255,255,.92);color:#16212c;cursor:pointer}
   body.night #nextLine{background:rgba(255,255,255,.13);border-color:rgba(150,180,220,.3);color:#eef3fb}
@@ -174,6 +176,7 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('cont
 
 <div id="lineCard">
   <p id="line">—</p>
+  <button id="modeBtn" type="button">أمثال</button>
   <button id="nextLine" type="button">سطر تاني</button>
   <button id="saveLine" type="button">احفظي السطر</button>
 </div>
@@ -184,7 +187,7 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('cont
 </button>
 
 <div id="stick"><div id="knob"></div></div>
-<div id="hint"><span>اسحبي بصباعك تبصي حواليك · دوسي تحت وامشي</span></div>
+<div id="hint"><span>اتمشي وروق مزاجك</span></div>
 
 <div id="gate">
   <div class="gwrap">
@@ -221,6 +224,6 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('cont
   <div class="sheetNote" id="seedNote">قربي من أرض فاضية في الحديقة، وبعدين اختاري بذرة.</div>
 </div>
 <div id="err"></div>
-<script defer src="app.js?v=20"></script>
+<script defer src="app.js?v=21"></script>
 </body>
 </html>

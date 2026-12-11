@@ -1207,7 +1207,7 @@ function bootBahga() {
     if (saveSheet.classList.contains('on')) closeSave(); else openSave();
   });
   $('#saveLine').addEventListener('click', function () {
-    var txt = LINES[lineIdx % LINES.length];
+    var _L = activeList(); var txt = _L[lineIdx % _L.length];
     var arr = savedLines(), found = -1;
     for (var i = 0; i < arr.length; i++) if (arr[i].t === txt) found = i;
     var btn = $('#saveLine');
@@ -1580,6 +1580,35 @@ function bootBahga() {
 
   /* ---------------------------------------------------------------- daily lines */
   var LINES = ['كل يوم بيبدأ من أول وجديد، مهما كان امبارح.', 'خدي نفس عميق، الدنيا واسعة.'];
+  /* أمثال مصرية — مجموعة لوحدها، زرار يبدّل بينها وبين سطر اليوم */
+  var PROVERBS = [
+    'اللي على راسه بطحة بيحسس عليها',
+    'القرد في عين أمه غزال',
+    'الجمل ما بيشوفش حدبته',
+    'اللي فات مات',
+    'الطمع يقل ما جمع',
+    'إيد واحدة ما تسقفش',
+    'اللي يعيش ياما يشوف',
+    'الصبر مفتاح الفرج',
+    'كل تأخيرة وفيها خيرة',
+    'الجار قبل الدار',
+    'اللي اختشوا ماتوا',
+    'اللي ما يعرف الصقر يشويه',
+    'باب النجار مخلع',
+    'القرش الأبيض لليوم الأسود',
+    'اللي عايز الورد يصبر على الشوك',
+    'عصفور في اليد أحسن من عشرة على الشجرة',
+    'الحاجة أم الاختراع',
+    'من طلب العلا سهر الليالي',
+    'ضربني وبكى وسبقني واشتكى',
+    'الحيطان ليها ودان',
+    'امشي عدل يحتار عدوك فيك',
+    'الجواب بيبان من عنوانه',
+    'اللي بيته من إزاز ما يحدفش الناس بالطوب',
+    'العين بصيرة والإيد قصيرة',
+    'الكلام من فضة والسكوت من دهب',
+    'اللي يسأل ما يتوهش'
+  ];
   var lineIdx = 0;
   fetch('lines365.json?v=9').then(function (r) { return r.json(); }).then(function (j) {
     if (Array.isArray(j) && j.length > 20) { LINES = j; lineIdx = (window.__forceLine !== undefined ? window.__forceLine : dayOfYear()) % j.length; showLine(); }
@@ -1589,14 +1618,24 @@ function bootBahga() {
     var now = new Date(), start = new Date(now.getFullYear(), 0, 0);
     return Math.floor((now - start) / 86400000);
   }
+  var lineMode = store.d.mode || 'lines';
+  function activeList() { return lineMode === 'proverbs' ? PROVERBS : LINES; }
   function showLine() {
-    var el = $('#line');
-    el.textContent = LINES[lineIdx % LINES.length];
-
+    var el = $('#line'), L = activeList();
+    if (!L || !L.length) return;
+    el.textContent = L[lineIdx % L.length];
+    var nb = $('#nextLine'), mb = $('#modeBtn');
+    if (nb) nb.textContent = lineMode === 'proverbs' ? 'مثل تاني' : 'سطر تاني';
+    if (mb) mb.textContent = lineMode === 'proverbs' ? 'سطور' : 'أمثال';
   }
   $('#nextLine').addEventListener('click', function () {
-    lineIdx = (lineIdx + 1) % LINES.length;
+    var L = activeList();
+    lineIdx = (lineIdx + 1) % L.length;
     store.d.lineIdx = lineIdx; store.save(); showLine();
+  });
+  $('#modeBtn').addEventListener('click', function () {
+    lineMode = lineMode === 'proverbs' ? 'lines' : 'proverbs';
+    store.d.mode = lineMode; lineIdx = 0; store.save(); showLine();
   });
 
   /* ---------------------------------------------------------------- audio */
