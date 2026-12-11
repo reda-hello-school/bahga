@@ -98,6 +98,30 @@ function bootBahga() {
   }
 
   function grassTex() {
+    var g = cv(512), x = g.x;
+    x.fillStyle = '#5c7a43'; x.fillRect(0, 0, 512, 512);
+    var i, px, py, r;
+    for (i = 0; i < 70; i++) {
+      px = rnd(0, 512); py = rnd(0, 512); r = rnd(24, 90);
+      var grd = x.createRadialGradient(px, py, 0, px, py, r);
+      var c1 = pick(['#6d8b4c', '#4e6b38', '#66854a', '#57743f']);
+      grd.addColorStop(0, c1); grd.addColorStop(1, 'rgba(0,0,0,0)');
+      x.globalAlpha = 0.5; x.fillStyle = grd; x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill();
+    }
+    x.globalAlpha = 1;
+    for (i = 0; i < 26000; i++) {
+      px = rnd(0, 512); py = rnd(0, 512);
+      x.strokeStyle = pick(['#729050', '#4a6635', '#7f9c5b', '#3f5a2e', '#87a463']);
+      x.lineWidth = rnd(0.6, 1.5);
+      x.beginPath(); x.moveTo(px, py); x.lineTo(px + rnd(-1.5, 1.5), py - rnd(2, 6)); x.stroke();
+    }
+    for (i = 0; i < 2600; i++) {
+      px = rnd(0, 512); py = rnd(0, 512);
+      x.fillStyle = pick(['rgba(255,255,255,.75)', 'rgba(255,240,170,.7)', 'rgba(255,205,225,.65)']);
+      x.fillRect(px, py, 1.6, 1.6);
+    }
+    /* the canvas above is discarded on purpose: it keeps the seeded RNG draw count
+       identical to previous builds so scenery placement does not re-roll */
     var t = new THREE.TextureLoader().load('tex/grass.webp');
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
