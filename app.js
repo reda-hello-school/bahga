@@ -28,7 +28,8 @@ function bootBahga() {
   } catch (e) { fail('WebGL: ' + e.message); return; }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -271,6 +272,7 @@ function bootBahga() {
       '  col+=uSunCol*pow(sd,16.0)*0.45*uGlow;',
       '  col+=uSunCol*pow(sd,300.0)*1.4*uGlow;',
       '  gl_FragColor=vec4(col,1.0);',
+      '  #include <tonemapping_fragment>',
       '  #include <colorspace_fragment>',
       '}'
     ].join('\n')
@@ -423,7 +425,7 @@ function bootBahga() {
     groundGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     groundGeo.computeVertexNormals();
   })();
-  var groundMesh = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ map: grassT, vertexColors: true }));
+  var groundMesh = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ map: grassT, vertexColors: true, bumpMap: grassT, bumpScale: 0.06 }));
   groundMesh.receiveShadow = true;
   scene.add(groundMesh);
   groundMesh.material.onBeforeCompile = function (sh) { applyDapple(sh); };
@@ -658,7 +660,7 @@ function bootBahga() {
   var barkT = barkTex();
   (function () {
     var g = mergeAll(trunkGeos);
-    var m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: barkT, color: 0xbfae9c }));
+    var m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: barkT, color: 0xbfae9c, bumpMap: barkT, bumpScale: 0.09 }));
     m.frustumCulled = false;
     m.castShadow = true; m.receiveShadow = true;
     scene.add(m);
@@ -790,6 +792,7 @@ function bootBahga() {
       '  col=mix(col,uSky,clamp(fres*0.62,0.0,0.62));',
       '  col+=vec3(0.045)*smoothstep(0.55,1.0,r);',
       '  gl_FragColor=vec4(col,1.0);',
+      '  #include <tonemapping_fragment>',
       '  #include <colorspace_fragment>',
       '}'
     ].join('\n')
@@ -977,8 +980,8 @@ function bootBahga() {
 
   (function buildPlots() {
     var soilT = soilTex();
-    var matEmpty = new THREE.MeshLambertMaterial({ map: soilT, color: 0xb9a894 });
-    var matDug = new THREE.MeshLambertMaterial({ map: soilT, color: 0x8f7a63 });
+    var matEmpty = new THREE.MeshLambertMaterial({ map: soilT, color: 0xb9a894, bumpMap: soilT, bumpScale: 0.05 });
+    var matDug = new THREE.MeshLambertMaterial({ map: soilT, color: 0x8f7a63, bumpMap: soilT, bumpScale: 0.05 });
     for (var i = 0; i < PLOTS.length; i++) {
       var x = PLOTS[i][0], z = PLOTS[i][1], y = surface(x, z);
       var g = new THREE.PlaneGeometry(1.24, 1.24, 4, 4);
