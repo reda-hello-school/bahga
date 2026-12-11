@@ -540,14 +540,38 @@ function bootBahga() {
     var g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    var pcol = new Float32Array(pos.length);
+    for (var ci = 0; ci < pos.length / 3; ci++) {
+      var side = ci % 2;
+      var f = side === 0 ? 1.0 : 0.80;
+      pcol[ci * 3] = f * (side === 0 ? 1.0 : 0.94);
+      pcol[ci * 3 + 1] = f * (side === 0 ? 1.0 : 1.02);
+      pcol[ci * 3 + 2] = f * (side === 0 ? 1.0 : 0.86);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(pcol, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
-    var mat = new THREE.MeshLambertMaterial({ map: PHOTO.path || pathTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, alphaMap: pathTex() });
+    var mat = new THREE.MeshLambertMaterial({ map: PHOTO.path || pathTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, alphaMap: pathTex(), vertexColors: true });
     if (PHOTO.path) { mat.map = PHOTO.path; mat.color.setHex(0xffffff); }
     var m = new THREE.Mesh(g, mat);
     m.renderOrder = 1;
     scene.add(m);
   })();
+
+  var PATH_SAMPLES = null;
+  function pathDist(x, z) {
+    if (!PATH_SAMPLES) {
+      PATH_SAMPLES = [];
+      for (var i = 0; i <= 200; i++) PATH_SAMPLES.push(pathCurve.getPoint(i / 200));
+    }
+    var best = 1e9;
+    for (var j = 0; j < PATH_SAMPLES.length; j++) {
+      var p = PATH_SAMPLES[j];
+      var d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z);
+      if (d < best) best = d;
+    }
+    return Math.sqrt(best);
+  }
 
   /* ---------------------------------------------------------------- grass blades */
   (function () {
@@ -562,6 +586,8 @@ function bootBahga() {
       var bx = Math.cos(ang) * rad, bz = Math.sin(ang) * rad;
       if (pondDepth(bx, bz) > 0.12) continue;
       if (nearBed(bx, bz, 0.92)) continue;
+      var pd = pathDist(bx, bz);
+      if (pd < 0.95) continue;
       var gy = surface(bx, bz) - 0.02;
       var w = rnd(0.24, 0.44), h = w * rnd(0.85, 1.45);
       var tint = rnd(0.76, 1.14);
@@ -712,6 +738,7 @@ function bootBahga() {
       var x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (pondDepth(x, z) > 0.02) continue;
       if (Math.hypot(x - 3.05, z - 13.4) < 5.5) continue;
+      if (pathDist(x, z) < 2.2 || nearBed(x, z, 1.5)) continue;
       var by = surface(x, z);
       var n = rndi(3, 5);
       for (var j = 0; j < n; j++) {
@@ -863,6 +890,25 @@ function bootBahga() {
         }
       }
     }
+    for (var rb = 0; rb < borderRows.length; rb++) {
+      var rx = borderRows[rb][0], rz = borderRows[rb][1];
+      for (var ri = 0; ri < 22; ri++) {
+        var fx = rx + rnd(-1.5, 1.5), fz = rz + rnd(-1.5, 1.5);
+        if (pathDist(fx, fz) < 1.15 || pondDepth(fx, fz) > 0.05 || nearBed(fx, fz, 0.9)) continue;
+        var fy = surface(fx, fz);
+        var fhh = rnd(0.16, 0.32);
+        var fkind = Math.random() < 0.6 ? 'daisy' : 'blossom';
+        var fgeos = sets[fkind];
+        var ftint = new THREE.Color(pick(cols));
+        var fs = rnd(0.24, 0.42);
+        var fst = new THREE.PlaneGeometry(0.02, fhh);
+        fst.translate(0, fhh / 2, 0);
+        fgeos.push(setColor(bake(fst, M4(fx, fy, fz, 0, rnd(0, TAU), 0)), new THREE.Color('#54763c')));
+        for (var fk = 0; fk < 2; fk++) {
+          fgeos.push(setColor(bake(new THREE.PlaneGeometry(fs, fs), M4(fx, fy + fhh, fz, rnd(-0.3, 0.3), fk * Math.PI / 2 + rnd(-0.35, 0.35), 0)), ftint));
+        }
+      }
+    }
     Object.keys(sets).forEach(function (key) {
       if (!sets[key].length) return;
       var g = mergeAll(sets[key]);
@@ -880,9 +926,18 @@ function bootBahga() {
   /* ---------------------------------------------------------------- rocks */
   (function () {
     var geos = [];
-    var spots = [[3.2, 4.2], [5.4, 3.0], [-4.6, 2.0], [-3.0, 5.4], [2.0, -3.0], [7.8, 4.4], [-8.0, 1.0], [9.0, 6.0]];
+    var spots = [];
+    var clusters = [[4.9, 3.4], [-6.2, 2.4], [-2.4, 8.6], [8.6, 8.4]];
+    for (var ci = 0; ci < clusters.length; ci++) {
+      var cn = ci === 0 ? 3 : 2;
+      for (var cj = 0; cj < cn; cj++) {
+        var ca = (cj / cn) * TAU + ci * 0.7;
+        spots.push([clusters[ci][0] + Math.cos(ca) * 0.55, clusters[ci][1] + Math.sin(ca) * 0.55]);
+      }
+    }
     for (var i = 0; i < spots.length; i++) {
-      var x = spots[i][0] + rnd(-0.5, 0.5), z = spots[i][1] + rnd(-0.5, 0.5);
+      var x = spots[i][0], z = spots[i][1];
+      if (pathDist(x, z) < 1.7 || pondDepth(x, z) > 0.05 || nearBed(x, z, 1.2)) continue;
       var y = surface(x, z);
       var s = rnd(0.24, 0.55);
       var g = new THREE.DodecahedronGeometry(s, 1);
@@ -1653,8 +1708,8 @@ function bootBahga() {
     skyU.uHor.value.copy(s.hor);
     fogCol.copy(s.hor).lerp(s.top, 0.35);
     scene.fog.color.copy(fogCol);
-    scene.fog.density = lerp(0.026, 0.016, s.dayUp);
-    hemi.intensity = lerp(0.40, 0.72, s.dayUp);
+    scene.fog.density = lerp(0.023, 0.016, s.dayUp);
+    hemi.intensity = lerp(0.50, 0.72, s.dayUp);
     var litN = (0.58 - s.dayUp) / 0.34;
     litN = litN < 0 ? 0 : (litN > 1 ? 1 : litN);
     for (var li = 0; li < lanterns.length; li++) {
@@ -1667,7 +1722,7 @@ function bootBahga() {
     dappleU.up.value = clamp((s.dayUp - 0.25) / 0.55, 0.0, 1.0);
     hemi.color.copy(new THREE.Color('#243a5c').lerp(new THREE.Color('#bfe0ff'), s.dayUp));
     hemi.groundColor.setHex(0x3a4a2a);
-    sun.intensity = lerp(0.14, 2.75, s.dayUp);
+    sun.intensity = lerp(0.26, 2.75, s.dayUp);
     sun.color.copy(new THREE.Color('#9fb6e0').lerp(new THREE.Color('#fff3d9'), s.dayUp));
     fill.intensity = lerp(0.10, 0.26, s.dayUp);
     var ang = ((hour - 6) / 12) * Math.PI;
