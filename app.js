@@ -467,7 +467,9 @@ function bootBahga() {
   });
   (function () {
     /* the seamless interior gets a canopy-shaped alpha, otherwise the card is a rectangle by construction */
-    var t = new THREE.TextureLoader().load('tex/leafinner.jpg', function (img) {
+    var t = new THREE.TextureLoader().load('tex/leafinner.jpg', function (tx) {
+      var img = tx && tx.image;
+      if (!img || !img.width) return;
       var cv = document.createElement('canvas');
       cv.width = img.width; cv.height = img.height;
       var cx = cv.getContext('2d');
