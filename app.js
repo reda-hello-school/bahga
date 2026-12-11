@@ -1362,15 +1362,15 @@ function bootBahga() {
       for (var pj = 0; pj < np; pj++) {
         var a2 = rnd(0, TAU), r2 = Math.sqrt(Math.random()) * 0.44;
         var px = ccx + Math.cos(a2) * r2, pz = ccz + Math.sin(a2) * r2;
-        var rad = rnd(0.16, 0.26);
+        var rad = rnd(0.22, 0.34);
         pads.push(bake(new THREE.PlaneGeometry(rad * 2, rad * 2), M4(px, WATER_Y + 0.010, pz, -Math.PI / 2, 0, rnd(0, TAU))));
-        padSh.push(bake(new THREE.PlaneGeometry(rad * 2.9, rad * 2.9), M4(px + 0.035, WATER_Y + 0.003, pz + 0.035, -Math.PI / 2, 0, 0)));
+        padSh.push(bake(new THREE.PlaneGeometry(rad * 2.9, rad * 2.9), M4(px + 0.10, WATER_Y + 0.003, pz + 0.10, -Math.PI / 2, 0, 0)));
       }
     }
-    var pm = new THREE.Mesh(mergeAll(pads), new THREE.MeshLambertMaterial({ map: padTex, transparent: true, alphaTest: 0.22, side: THREE.DoubleSide, color: 0x8fa07a }));
+    var pm = new THREE.Mesh(mergeAll(pads), new THREE.MeshLambertMaterial({ map: padTex, transparent: true, alphaTest: 0.22, side: THREE.DoubleSide, color: 0xb3c39c }));
     pm.frustumCulled = false;
     scene.add(pm);
-    var psh = new THREE.Mesh(mergeAll(padSh), new THREE.MeshBasicMaterial({ map: softDiscTex(0.5), transparent: true, depthWrite: false, color: 0x08161a, opacity: 0.50 }));
+    var psh = new THREE.Mesh(mergeAll(padSh), new THREE.MeshBasicMaterial({ map: softDiscTex(0.5), transparent: true, depthWrite: false, color: 0x0a1a1e, opacity: 0.55 }));
     psh.renderOrder = 2; psh.frustumCulled = false;
     scene.add(psh);
     // rim stones
