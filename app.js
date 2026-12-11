@@ -340,6 +340,43 @@ function bootBahga() {
     }
   })();
 
+  /* ---------------------------------------------------------------- dappled sunlight */
+  var dappleU = { tex: { value: null }, up: { value: 1 } };
+  (function () {
+    var g = cv(512), x = g.x;
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, 512, 512);
+    for (var c = 0; c < 30; c++) {
+      var cx = rnd(0, 512), cy = rnd(0, 512), cr = rnd(35, 105);
+      for (var k = 0; k < 30; k++) {
+        var px = cx + rnd(-cr, cr), py = cy + rnd(-cr, cr), r = rnd(5, 24);
+        var grd = x.createRadialGradient(px, py, 0, px, py, r);
+        grd.addColorStop(0, 'rgba(28,40,24,' + rnd(0.30, 0.62).toFixed(2) + ')');
+        grd.addColorStop(0.6, 'rgba(28,40,24,' + rnd(0.10, 0.28).toFixed(2) + ')');
+        grd.addColorStop(1, 'rgba(28,40,24,0)');
+        x.fillStyle = grd; x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill();
+      }
+    }
+    var t = new THREE.CanvasTexture(g.c);
+    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    dappleU.tex.value = t;
+  })();
+  function applyDapple(sh) {
+    sh.uniforms.uDapple = dappleU.tex;
+    sh.uniforms.uDappleUp = dappleU.up;
+    sh.uniforms.uDappleT = uTime;
+    sh.vertexShader = 'varying vec3 vDapW;\n' + sh.vertexShader;
+    sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n  vDapW = (modelMatrix * vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vDapW;\nuniform sampler2D uDapple;\nuniform float uDappleUp;\nuniform float uDappleT;\n' + sh.fragmentShader;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\n' +
+      '  vec2 dUv = vDapW.xz * 0.072 + vec2(uDappleT * 0.0035, uDappleT * 0.0026);\n' +
+      '  float dS = texture2D(uDapple, dUv).r;\n' +
+      '  float dF = mix(1.0, 0.30 + 0.70 * dS, clamp(uDappleUp, 0.0, 1.0));\n' +
+      '  diffuseColor.rgb *= dF;\n');
+  }
+
   /* ---------------------------------------------------------------- ground */
   var grassT = grassTex();
   var groundGeo = new THREE.PlaneGeometry(150, 150, 170, 170);
@@ -360,6 +397,8 @@ function bootBahga() {
   var groundMesh = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ map: grassT, vertexColors: true }));
   groundMesh.receiveShadow = true;
   scene.add(groundMesh);
+  groundMesh.material.onBeforeCompile = function (sh) { applyDapple(sh); };
+  groundMesh.material.needsUpdate = true;
 
   /* ---------------------------------------------------------------- path */
   var pathCurve = new THREE.CatmullRomCurve3([
@@ -494,6 +533,7 @@ function bootBahga() {
         'float wnd=sin(uTime*1.3+position.x*0.5+position.z*0.72)*0.6+sin(uTime*2.4+position.x*1.6+position.z*0.9)*0.25;\n' +
         'transformed.x+=wnd*0.085*stiff*stiff;\n' +
         'transformed.z+=wnd*0.05*stiff*stiff;\n');
+      applyDapple(sh);
     };
     var mesh = new THREE.Mesh(g, mat);
     mesh.frustumCulled = false;
@@ -1363,6 +1403,7 @@ function bootBahga() {
     scene.fog.color.copy(fogCol);
     scene.fog.density = lerp(0.026, 0.016, s.dayUp);
     hemi.intensity = lerp(0.40, 0.72, s.dayUp);
+    dappleU.up.value = s.dayUp;
     hemi.color.copy(new THREE.Color('#243a5c').lerp(new THREE.Color('#bfe0ff'), s.dayUp));
     hemi.groundColor.setHex(0x3a4a2a);
     sun.intensity = lerp(0.14, 2.75, s.dayUp);
