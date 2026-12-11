@@ -681,7 +681,7 @@ function bootBahga() {
     tex.anisotropy = 4;
     var pos = [], nor = [], col = [], uvs = [], stiff = [];
     var clumps = 4600;
-    var cBase = new THREE.Color('#7d9a55'), cTip = new THREE.Color('#e8f2cf');
+    var cBase = new THREE.Color('#d8e6b8'), cTip = new THREE.Color('#f4f8e4');
     for (var t = 0; t < clumps; t++) {
       var ang = rnd(0, TAU), rad = 28 * Math.pow(Math.random(), 0.62);
       var bx = Math.cos(ang) * rad, bz = Math.sin(ang) * rad;
@@ -690,9 +690,9 @@ function bootBahga() {
       var pd = pathDist(bx, bz);
       if (pd < 1.35) continue;
       var dSpawn = Math.hypot(bx - 3.05, bz - 13.4);
-      if (dSpawn < 3.2 && Math.random() < 0.55) continue;
+      if (dSpawn < 6 && Math.random() < 0.8 * (1 - dSpawn / 6)) continue;
       var gy = surface(bx, bz) - 0.02;
-      var w = rnd(0.24, 0.44), h = w * rnd(0.85, 1.45);
+      var w = rnd(0.24, 0.44), h = w * rnd(0.6, 1.9);
       var tint = rnd(0.76, 1.14);
       var base = rnd(0, TAU);
       for (var c = 0; c < 3; c++) {
@@ -712,7 +712,7 @@ function bootBahga() {
           var v = quad[q];
           pos.push(v[0], v[1], v[2]);
           nor.push(nn.x, nn.y, nn.z);
-          var cc = cBase.clone().lerp(cTip, v[4] * 0.55).multiplyScalar(tint * (0.72 + 0.28 * v[4]));
+          var cc = cBase.clone().lerp(cTip, v[4] * 0.6).multiplyScalar(tint * (0.95 + 0.05 * v[4]));
           col.push(cc.r, cc.g, cc.b);
           uvs.push(v[3], v[4]);
           stiff.push(v[4]);
@@ -731,6 +731,8 @@ function bootBahga() {
       var ca2 = rnd(0, TAU), cr2 = 26 * Math.pow(Math.random(), 0.55);
       var cxp = Math.cos(ca2) * cr2, czp = Math.sin(ca2) * cr2;
       if (pondDepth(cxp, czp) > 0.12 || nearBed(cxp, czp, 0.8) || pathDist(cxp, czp) < 1.2) continue;
+      var dS2 = Math.hypot(cxp - 3.05, czp - 13.4);
+      if (dS2 < 5 && Math.random() < 0.8 * (1 - dS2 / 5)) continue;
       var cgy = surface(cxp, czp) - 0.02;
       var cw = rnd(0.10, 0.20), chh = cw * rnd(0.5, 1.1);
       var caa = rnd(0, TAU);
@@ -750,7 +752,7 @@ function bootBahga() {
           var vv = quad2[qq];
           covPos.push(vv[0], vv[1], vv[2]);
           covNor.push(nn2.x, nn2.y, nn2.z);
-          var k2 = 0.42 + 0.30 * vv[4];
+          var k2 = 0.74 + 0.26 * vv[4];
           covCol.push(k2, k2 * 1.04, k2 * 0.86);
           covUv.push(vv[3], vv[4]);
           covSt.push(vv[4]);
@@ -764,10 +766,13 @@ function bootBahga() {
       cg.setAttribute('color', new THREE.Float32BufferAttribute(covCol, 3));
       cg.setAttribute('uv', new THREE.Float32BufferAttribute(covUv, 2));
       cg.setAttribute('stiff', new THREE.Float32BufferAttribute(covSt, 1));
-      var covMat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide });
+      var covMat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, alphaTest: 0.06, transparent: true, depthWrite: true, side: THREE.DoubleSide });
       covMat.onBeforeCompile = function (sh2) {
         sh2.uniforms.uTime = uTime;
-        sh2.vertexShader = 'attribute float stiff;\nuniform float uTime;\n' + sh2.vertexShader;
+        sh2.vertexShader = 'attribute float stiff;\nvarying float vStiff;\nuniform float uTime;\n' + sh2.vertexShader;
+        sh2.vertexShader = sh2.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vStiff = stiff;');
+        sh2.fragmentShader = 'varying float vStiff;\n' + sh2.fragmentShader;
+        sh2.fragmentShader = sh2.fragmentShader.replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\n diffuseColor.a *= smoothstep(0.0, 0.36, vStiff);');
         sh2.vertexShader = sh2.vertexShader.replace('#include <begin_vertex>',
           '#include <begin_vertex>\n' +
           'float wnd2=sin(uTime*1.1+position.x*0.6+position.z*0.8)*0.5;\n' +
@@ -778,10 +783,13 @@ function bootBahga() {
       scene.add(covMesh);
     }
 
-    var mat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide });
+    var mat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, alphaTest: 0.06, transparent: true, depthWrite: true, side: THREE.DoubleSide });
     mat.onBeforeCompile = function (sh) {
       sh.uniforms.uTime = uTime;
-      sh.vertexShader = 'attribute float stiff;\nuniform float uTime;\n' + sh.vertexShader;
+      sh.vertexShader = 'attribute float stiff;\nvarying float vStiff;\nuniform float uTime;\n' + sh.vertexShader;
+      sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vStiff = stiff;');
+      sh.fragmentShader = 'varying float vStiff;\n' + sh.fragmentShader;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\n diffuseColor.a *= smoothstep(0.0, 0.36, vStiff);');
       sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n' +
         'float wnd=sin(uTime*1.25+position.x*0.5+position.z*0.72)*0.6+sin(uTime*2.3+position.x*1.6+position.z*0.9)*0.28;\n' +
