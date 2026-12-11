@@ -582,7 +582,7 @@ function bootBahga() {
   /* ---------------------------------------------------------------- horizon backdrop */
   var BG = { day: null, night: null };
   (function () {
-    var geo = new THREE.CylinderGeometry(155, 155, 92, 96, 1, true);
+    var geo = new THREE.CylinderGeometry(155, 155, 130, 96, 1, true);
     function mk(src, rep) {
       var t = new THREE.TextureLoader().load(src);
       t.colorSpace = THREE.SRGBColorSpace;
