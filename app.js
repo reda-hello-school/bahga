@@ -438,6 +438,11 @@ function bootBahga() {
     load('path', 1.4, 11);
     load('bark', 1.6, 2.2);
     load('stone', 1, 1);
+    load('lawn2', 22, 22);
+    load('soil2', 1.2, 1.2);
+    load('bark2', 1.2, 2.0);
+    load('path2', 1.3, 9);
+    load('stone2', 1, 1);
   })();
 
   var LEAF = {};
@@ -447,6 +452,30 @@ function bootBahga() {
     t.anisotropy = 4;
     LEAF[k] = t;
   });
+
+  /* ---------------------------------------------------------------- horizon backdrop */
+  var BG = { day: null, night: null };
+  (function () {
+    var geo = new THREE.CylinderGeometry(96, 96, 62, 72, 1, true);
+    function mk(src, rep) {
+      var t = new THREE.TextureLoader().load(src);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.ClampToEdgeWrapping;
+      t.repeat.set(rep, 1);
+      t.anisotropy = 4;
+      return t;
+    }
+    var mDay = new THREE.MeshBasicMaterial({ map: mk('tex/bg-day.jpg', 2), side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false, fog: false });
+    var mNight = new THREE.MeshBasicMaterial({ map: mk('tex/bg-night.jpg', 2), side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    var d1 = new THREE.Mesh(geo, mDay);
+    d1.position.y = 25; d1.renderOrder = -6; d1.frustumCulled = false;
+    scene.add(d1);
+    var d2 = new THREE.Mesh(geo, mNight);
+    d2.position.y = 25; d2.renderOrder = -5; d2.frustumCulled = false;
+    scene.add(d2);
+    BG.day = mDay; BG.night = mNight;
+  })();
 
   /* ---------------------------------------------------------------- ground */
   var grassT = grassTex();
@@ -469,11 +498,11 @@ function bootBahga() {
   groundMesh.receiveShadow = true;
   scene.add(groundMesh);
   groundMesh.material.onBeforeCompile = function (sh) { applyDapple(sh); };
-  if (PHOTO.grass) {
-    groundMesh.material.map = PHOTO.grass;
-    groundMesh.material.bumpMap = PHOTO.grass;
-    groundMesh.material.bumpScale = 0.05;
-    groundMesh.material.color.setHex(0xd9d9d9);
+  if (PHOTO.lawn2 || PHOTO.grass) {
+    groundMesh.material.map = PHOTO.lawn2 || PHOTO.grass;
+    groundMesh.material.bumpMap = PHOTO.lawn2 || PHOTO.grass;
+    groundMesh.material.bumpScale = 0.035;
+    groundMesh.material.color.setHex(0xffffff);
     groundMesh.material.needsUpdate = true;
   }
   groundMesh.material.needsUpdate = true;
@@ -551,8 +580,8 @@ function bootBahga() {
     g.setAttribute('color', new THREE.BufferAttribute(pcol, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
-    var mat = new THREE.MeshLambertMaterial({ map: PHOTO.path || pathTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, alphaMap: pathTex(), vertexColors: true });
-    if (PHOTO.path) { mat.map = PHOTO.path; mat.color.setHex(0xffffff); }
+    var mat = new THREE.MeshLambertMaterial({ map: PHOTO.path2 || PHOTO.path || pathTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, alphaMap: pathTex(), vertexColors: true });
+    mat.color.setHex(0xffffff);
     var m = new THREE.Mesh(g, mat);
     m.renderOrder = 1;
     scene.add(m);
@@ -754,8 +783,8 @@ function bootBahga() {
   var barkT = barkTex();
   (function () {
     var g = mergeAll(trunkGeos);
-    var bmap = PHOTO.bark || barkT;
-    var m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: bmap, color: 0xd6cabd, bumpMap: bmap, bumpScale: 0.06 }));
+    var bmap = PHOTO.bark2 || PHOTO.bark || barkT;
+    var m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: bmap, color: 0xffffff, bumpMap: bmap, bumpScale: 0.06 }));
     m.frustumCulled = false;
     m.castShadow = true; m.receiveShadow = true;
     scene.add(m);
@@ -944,7 +973,7 @@ function bootBahga() {
       var col = new THREE.Color().setHSL(0.09, 0.05, rnd(0.74, 0.94));
       geos.push(setColor(bake(g, M4(x, y + s * 0.45, z, rnd(0, 1), rnd(0, TAU), rnd(0, 1), 1, rnd(0.6, 0.85), 1)), col));
     }
-    var mesh = new THREE.Mesh(mergeAll(geos), new THREE.MeshLambertMaterial({ map: PHOTO.stone || null, bumpMap: PHOTO.stone || null, bumpScale: 0.05, vertexColors: true, flatShading: true }));
+    var mesh = new THREE.Mesh(mergeAll(geos), new THREE.MeshLambertMaterial({ map: PHOTO.stone2 || PHOTO.stone || null, bumpMap: PHOTO.stone2 || PHOTO.stone || null, bumpScale: 0.05, vertexColors: true, flatShading: true }));
     mesh.frustumCulled = false;
     scene.add(mesh);
   })();
@@ -1001,7 +1030,7 @@ function bootBahga() {
       stones.push(setColor(bake(dg, M4(x, surface(x, z) + s * 0.35, z, 0, ang, 0, 1, 0.75, 1)),
         new THREE.Color().setHSL(0.08, 0.05, rnd(0.76, 0.95))));
     }
-    var sm = new THREE.Mesh(mergeAll(stones), new THREE.MeshLambertMaterial({ map: PHOTO.stone || null, bumpMap: PHOTO.stone || null, bumpScale: 0.05, vertexColors: true, flatShading: true }));
+    var sm = new THREE.Mesh(mergeAll(stones), new THREE.MeshLambertMaterial({ map: PHOTO.stone2 || PHOTO.stone || null, bumpMap: PHOTO.stone2 || PHOTO.stone || null, bumpScale: 0.05, vertexColors: true, flatShading: true }));
     sm.frustumCulled = false;
     scene.add(sm);
   })();
@@ -1202,8 +1231,9 @@ function bootBahga() {
 
   (function buildPlots() {
     var soilT = soilTex();
-    var matEmpty = new THREE.MeshLambertMaterial({ map: PHOTO.soil || soilT, color: 0xffffff, bumpMap: PHOTO.soil || soilT, bumpScale: 0.05 });
-    var matDug = new THREE.MeshLambertMaterial({ map: PHOTO.soil || soilT, color: 0xc9b9a6, bumpMap: PHOTO.soil || soilT, bumpScale: 0.05 });
+    var soilMap = PHOTO.soil2 || PHOTO.soil || soilT;
+    var matEmpty = new THREE.MeshLambertMaterial({ map: soilMap, color: 0xffffff, bumpMap: soilMap, bumpScale: 0.05 });
+    var matDug = new THREE.MeshLambertMaterial({ map: soilMap, color: 0xd8cbb8, bumpMap: soilMap, bumpScale: 0.05 });
     for (var i = 0; i < PLOTS.length; i++) {
       var x = PLOTS[i][0], z = PLOTS[i][1], y = surface(x, z);
       var g = new THREE.PlaneGeometry(1.24, 1.24, 4, 4);
@@ -1710,6 +1740,10 @@ function bootBahga() {
     scene.fog.color.copy(fogCol);
     scene.fog.density = lerp(0.023, 0.016, s.dayUp);
     hemi.intensity = lerp(0.50, 0.72, s.dayUp);
+    if (BG.day && BG.night) {
+      BG.day.opacity = Math.min(1, Math.max(0, s.dayUp));
+      BG.night.opacity = 1 - BG.day.opacity;
+    }
     var litN = (0.58 - s.dayUp) / 0.34;
     litN = litN < 0 ? 0 : (litN > 1 ? 1 : litN);
     for (var li = 0; li < lanterns.length; li++) {
