@@ -1296,7 +1296,6 @@ function bootBahga() {
   }
   var helpBtn = $('#help');
   if (helpBtn) helpBtn.addEventListener('click', function () { showHint(7000); });
-  showHint(11000);
 
   function blockedAt(x, z) {
     if (Math.hypot(x, z) > 23.5) return true;
@@ -1657,7 +1656,7 @@ function bootBahga() {
     startAudio();
     $('#gate').classList.add('gone');
     document.body.classList.remove('intro');
-    setTimeout(hideHint, 9000);
+    showHint(9000);
     setTimeout(function () {
       var g = $('#gate'); if (g) g.style.display = 'none';
     }, 900);
@@ -1667,6 +1666,7 @@ function bootBahga() {
   if (location.search.indexOf('go') >= 0) {
     $('#gate').style.display = 'none';
     document.body.classList.remove('intro');
+    showHint(9000);
     if (location.search.indexOf('night') >= 0) { window.__forceHour = 22; }
     if (location.search.indexOf('day') >= 0) { window.__forceHour = 11; }
     var mm2 = location.search.match(/[?&]l=(\d+)/);
