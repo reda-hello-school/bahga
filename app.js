@@ -2869,9 +2869,12 @@ function bootBahga() {
     if (lineMode === 'kind') return KIND;
     return LINES;
   }
+  /* this constant can never be emptied: an empty quote box must not be reachable */
+  var FALLBACK_LINE = 'كل يوم بيبدأ من أول وجديد، مهما كان امبارح.';
   function showLine() {
     var el = $('#line'), L = activeList();
-    if (!L || !L.length) return;
+    if (!el) return;
+    if (!L || !L.length) { el.textContent = FALLBACK_LINE; return; }
     el.textContent = L[lineIdx % L.length];
     var nb = $('#nextLine'), mb = $('#modeBtn');
     if (nb) nb.textContent = SET_NEXT_LABEL[lineMode] || 'سطر تاني';
@@ -3319,6 +3322,7 @@ function bootBahga() {
   loadWeather();
   setInterval(loadWeather, 900000);
   showLine();
+  window.__lines = function () { var L = activeList(); return { mode: lineMode, len: (L && L.length) || 0, idx: lineIdx, text: ($('#line') || {}).textContent }; };
   window.__debug = { scene: scene, renderer: renderer, view: view, camera: (typeof camera !== 'undefined' ? camera : null) };
   if (location.search.indexOf('dbg2') >= 0) {
     var bb = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), new THREE.MeshLambertMaterial({ color: 0xcc2222 }));
