@@ -301,13 +301,13 @@ function bootBahga() {
   var sun = new THREE.DirectionalLight(0xffe9c8, 2.2);
   sun.position.set(-33, 44, -34);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1536, 1536);
+  sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.camera.near = 1;
   sun.shadow.camera.far = 140;
-  sun.shadow.camera.left = -16;
-  sun.shadow.camera.right = 16;
-  sun.shadow.camera.top = 16;
-  sun.shadow.camera.bottom = -16;
+  sun.shadow.camera.left = -18;
+  sun.shadow.camera.right = 18;
+  sun.shadow.camera.top = 18;
+  sun.shadow.camera.bottom = -18;
   sun.shadow.bias = -0.0007;
   sun.shadow.normalBias = 0.035;
   sun.shadow.camera.updateProjectionMatrix();
@@ -934,7 +934,7 @@ function bootBahga() {
     };
     var mesh = new THREE.Mesh(g, mat);
     mesh.frustumCulled = false;
-    mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.castShadow = false; mesh.receiveShadow = true;
     scene.add(mesh);
   });
 
