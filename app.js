@@ -98,29 +98,12 @@ function bootBahga() {
   }
 
   function grassTex() {
-    var g = cv(512), x = g.x;
-    x.fillStyle = '#5c7a43'; x.fillRect(0, 0, 512, 512);
-    var i, px, py, r;
-    for (i = 0; i < 70; i++) {           // soft patches
-      px = rnd(0, 512); py = rnd(0, 512); r = rnd(24, 90);
-      var grd = x.createRadialGradient(px, py, 0, px, py, r);
-      var c1 = pick(['#6d8b4c', '#4e6b38', '#66854a', '#57743f']);
-      grd.addColorStop(0, c1); grd.addColorStop(1, 'rgba(0,0,0,0)');
-      x.globalAlpha = 0.5; x.fillStyle = grd; x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill();
-    }
-    x.globalAlpha = 1;
-    for (i = 0; i < 26000; i++) {        // blade speckle
-      px = rnd(0, 512); py = rnd(0, 512);
-      x.strokeStyle = pick(['#729050', '#4a6635', '#7f9c5b', '#3f5a2e', '#87a463']);
-      x.lineWidth = rnd(0.6, 1.5);
-      x.beginPath(); x.moveTo(px, py); x.lineTo(px + rnd(-1.5, 1.5), py - rnd(2, 6)); x.stroke();
-    }
-    for (i = 0; i < 2600; i++) {         // tiny flowers in the grass
-      px = rnd(0, 512); py = rnd(0, 512);
-      x.fillStyle = pick(['rgba(255,255,255,.75)', 'rgba(255,240,170,.7)', 'rgba(255,205,225,.65)']);
-      x.fillRect(px, py, 1.6, 1.6);
-    }
-    return tex(g.c, 90);
+    var t = new THREE.TextureLoader().load('tex/grass.webp');
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(90, 90);
+    t.anisotropy = 4;
+    return t;
   }
 
   function dirtTex() {
@@ -3269,7 +3252,7 @@ function bootBahga() {
     musicGain.gain.linearRampToValueAtTime(0.9, actx.currentTime + 4.0);
 
     // ambience recordings
-    ['rain', 'forest', 'breeze'].forEach(function (k) {
+    ['rain', 'forest', 'breeze', 'clear'].forEach(function (k) {
       var a = new Audio('audio/' + k + '.mp3');
       a.loop = true; a.preload = 'auto'; a.volume = 0;
       ambEls[k] = a;
@@ -3280,11 +3263,11 @@ function bootBahga() {
 
   function setAmbience() {
     /* one bed at a time: the other two are paused, not just faded to zero */
-    var want = weather.rain ? 'rain' : (weather.cloudy ? 'forest' : 'breeze');
+    var want = weather.rain ? 'rain' : (weather.cloudy ? 'forest' : 'clear');
     ambTarget = want;
     Object.keys(ambEls).forEach(function (k) {
       var a = ambEls[k];
-      var target = (k === want && audioOn) ? 0.34 : 0;
+      var target = (k === want && audioOn) ? (k === 'clear' ? 0.28 : 0.34) : 0;
       if (target > 0 && a.paused) { try { safePlay(a); } catch (e) {} }
       var step = function () {
         var v = a.volume;
