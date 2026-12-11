@@ -341,18 +341,18 @@ function bootBahga() {
   })();
 
   /* ---------------------------------------------------------------- dappled sunlight */
-  var dappleU = { tex: { value: null }, up: { value: 1 } };
+  var dappleU = { tex: { value: null }, mask: { value: null }, up: { value: 0 } };
   (function () {
     var g = cv(512), x = g.x;
     x.fillStyle = '#ffffff'; x.fillRect(0, 0, 512, 512);
-    for (var c = 0; c < 30; c++) {
-      var cx = rnd(0, 512), cy = rnd(0, 512), cr = rnd(35, 105);
-      for (var k = 0; k < 30; k++) {
-        var px = cx + rnd(-cr, cr), py = cy + rnd(-cr, cr), r = rnd(5, 24);
+    for (var c = 0; c < 90; c++) {
+      var cx = rnd(0, 512), cy = rnd(0, 512), cr = rnd(14, 40);
+      for (var k = 0; k < 16; k++) {
+        var px = cx + rnd(-cr, cr), py = cy + rnd(-cr, cr), r = rnd(3, 11);
         var grd = x.createRadialGradient(px, py, 0, px, py, r);
-        grd.addColorStop(0, 'rgba(28,40,24,' + rnd(0.30, 0.62).toFixed(2) + ')');
-        grd.addColorStop(0.6, 'rgba(28,40,24,' + rnd(0.10, 0.28).toFixed(2) + ')');
-        grd.addColorStop(1, 'rgba(28,40,24,0)');
+        grd.addColorStop(0, 'rgba(26,36,22,' + rnd(0.55, 0.88).toFixed(2) + ')');
+        grd.addColorStop(0.65, 'rgba(26,36,22,' + rnd(0.18, 0.45).toFixed(2) + ')');
+        grd.addColorStop(1, 'rgba(26,36,22,0)');
         x.fillStyle = grd; x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill();
       }
     }
@@ -361,19 +361,41 @@ function bootBahga() {
     t.colorSpace = THREE.SRGBColorSpace;
     dappleU.tex.value = t;
   })();
+  /* canopy mask: dappled light only where trees actually are, so open lawn stays even */
+  function buildCanopyMask() {
+    var g = cv(256), x = g.x;
+    x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256);
+    var span = 90;                    // metres covered by the mask
+    for (var i = 0; i < trees.length; i++) {
+      var t = trees[i];
+      var u = (t.x / span + 0.5) * 256, v = (t.z / span + 0.5) * 256;
+      var rr = 5.6 / span * 256 * (t.r > 0.28 ? 1.25 : 1.0);
+      var grd = x.createRadialGradient(u, v, 0, u, v, rr);
+      grd.addColorStop(0, 'rgba(255,255,255,0.95)');
+      grd.addColorStop(0.55, 'rgba(255,255,255,0.55)');
+      grd.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = grd; x.beginPath(); x.arc(u, v, rr, 0, TAU); x.fill();
+    }
+    var t2 = new THREE.CanvasTexture(g.c);
+    t2.wrapS = THREE.ClampToEdgeWrapping; t2.wrapT = THREE.ClampToEdgeWrapping;
+    dappleU.mask.value = t2;
+  }
+
   function applyDapple(sh) {
     sh.uniforms.uDapple = dappleU.tex;
+    sh.uniforms.uDappleMask = dappleU.mask;
     sh.uniforms.uDappleUp = dappleU.up;
     sh.uniforms.uDappleT = uTime;
     sh.vertexShader = 'varying vec3 vDapW;\n' + sh.vertexShader;
     sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n  vDapW = (modelMatrix * vec4(transformed,1.0)).xyz;');
-    sh.fragmentShader = 'varying vec3 vDapW;\nuniform sampler2D uDapple;\nuniform float uDappleUp;\nuniform float uDappleT;\n' + sh.fragmentShader;
+    sh.fragmentShader = 'varying vec3 vDapW;\nuniform sampler2D uDapple;\nuniform sampler2D uDappleMask;\nuniform float uDappleUp;\nuniform float uDappleT;\n' + sh.fragmentShader;
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
       '#include <map_fragment>\n' +
-      '  vec2 dUv = vDapW.xz * 0.072 + vec2(uDappleT * 0.0035, uDappleT * 0.0026);\n' +
+      '  vec2 dUv = vDapW.xz * 0.21 + vec2(uDappleT * 0.006, uDappleT * 0.004);\n' +
       '  float dS = texture2D(uDapple, dUv).r;\n' +
-      '  float dF = mix(1.0, 0.30 + 0.70 * dS, clamp(uDappleUp, 0.0, 1.0));\n' +
+      '  float mS = texture2D(uDappleMask, vDapW.xz / 90.0 + 0.5).r;\n' +
+      '  float dF = mix(1.0, 0.22 + 0.78 * dS, clamp(uDappleUp, 0.0, 1.0) * clamp(mS * 1.15, 0.0, 1.0));\n' +
       '  diffuseColor.rgb *= dF;\n');
   }
 
@@ -685,6 +707,8 @@ function bootBahga() {
     m.frustumCulled = false;
     scene.add(m);
   })();
+
+  buildCanopyMask();
 
   /* ---------------------------------------------------------------- flowers */
   (function () {
@@ -1402,7 +1426,7 @@ function bootBahga() {
     scene.fog.color.copy(fogCol);
     scene.fog.density = lerp(0.026, 0.016, s.dayUp);
     hemi.intensity = lerp(0.40, 0.72, s.dayUp);
-    dappleU.up.value = 0.0;   /* gobo off: reads as dirt patches, not dappled light, until tuned */
+    dappleU.up.value = clamp((s.dayUp - 0.25) / 0.55, 0.0, 1.0);
     hemi.color.copy(new THREE.Color('#243a5c').lerp(new THREE.Color('#bfe0ff'), s.dayUp));
     hemi.groundColor.setHex(0x3a4a2a);
     sun.intensity = lerp(0.14, 2.75, s.dayUp);
