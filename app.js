@@ -1027,7 +1027,7 @@
   /* ---------------------------------------------------------------- daily lines */
   var LINES = ['كل يوم بيبدأ من أول وجديد، مهما كان امبارح.', 'خدي نفس عميق، الدنيا واسعة.'];
   var lineIdx = 0;
-  fetch('lines365.json?v=8').then(function (r) { return r.json(); }).then(function (j) {
+  fetch('lines365.json?v=9').then(function (r) { return r.json(); }).then(function (j) {
     if (Array.isArray(j) && j.length > 20) { LINES = j; lineIdx = (window.__forceLine !== undefined ? window.__forceLine : dayOfYear()) % j.length; showLine(); }
   }).catch(function () { });
   function dayOfYear() {
