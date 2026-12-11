@@ -839,7 +839,7 @@ function bootBahga() {
 
   /* bushes */
   (function () {
-    var bush = leafSets.green;
+    var bush = leafSets.broad;
     for (var i = 0; i < 26; i++) {
       var a = rnd(0, TAU), r = rnd(5, 20);
       var x = Math.cos(a) * r, z = Math.sin(a) * r;
