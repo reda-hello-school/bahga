@@ -1866,6 +1866,8 @@ function bootBahga() {
     if (digBusy) return;
     digBusy = true;
     var el = document.getElementById('digTool');
+    /* the sound must not depend on the gate having initialised audio */
+    if (!digEl) { try { digEl = new Audio('audio/dig.mp3'); digEl.preload = 'auto'; digEl.volume = 0.9; } catch (e) {} }
     if (digEl) { try { digEl.currentTime = 0; digEl.play(); } catch (e) {} }
     spawnDirt(p);
     if (el) {
