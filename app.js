@@ -443,6 +443,8 @@ function bootBahga() {
     load('bark2', 1.2, 2.0);
     load('path2', 1.1, 6);
     load('stone2', 1, 1);
+    load('metal', 2, 2);
+    load('wood', 1, 1);
   })();
 
   var LEAF = {};
@@ -675,7 +677,7 @@ function bootBahga() {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     var pos = [], nor = [], col = [], uvs = [], stiff = [];
-    var clumps = 6800;
+    var clumps = 5800;
     var cBase = new THREE.Color('#7d9a55'), cTip = new THREE.Color('#e8f2cf');
     for (var t = 0; t < clumps; t++) {
       var ang = rnd(0, TAU), rad = Math.sqrt(Math.random()) * 13.5;
@@ -800,7 +802,7 @@ function bootBahga() {
         var dc = Math.min(1, tmp.distanceTo(cen) / Math.max(0.001, spread));
         var up = (py - (cen.y - spread * 0.7)) / Math.max(0.001, spread * 1.4);
         up = up < 0 ? 0 : (up > 1 ? 1 : up);
-        var f = 0.88 + 0.10 * dc + 0.06 * up;
+        var f = 1.02 + 0.12 * dc + 0.08 * up;
         set.push(setColor(bake(g, m), new THREE.Color(f, f, f)));
       }
     }
@@ -1011,7 +1013,7 @@ function bootBahga() {
       var s = rnd(0.24, 0.55);
       var g = new THREE.DodecahedronGeometry(s, 1);
       var col = new THREE.Color().setHSL(0.09, 0.05, rnd(0.74, 0.94));
-      geos.push(setColor(bake(g, M4(x, y + s * 0.45, z, rnd(0, 1), rnd(0, TAU), rnd(0, 1), 1, rnd(0.6, 0.85), 1)), col));
+      geos.push(setColor(bake(g, M4(x, y + s * 0.22, z, rnd(-0.6, 0.6), rnd(0, TAU), rnd(-0.6, 0.6), rnd(0.85, 1.3), rnd(0.5, 0.8), rnd(0.85, 1.3))), col));
     }
     var mesh = new THREE.Mesh(mergeAll(geos), new THREE.MeshLambertMaterial({ map: PHOTO.stone2 || PHOTO.stone || null, bumpMap: PHOTO.stone2 || PHOTO.stone || null, bumpScale: 0.05, vertexColors: true, flatShading: true }));
     mesh.frustumCulled = false;
@@ -1065,9 +1067,9 @@ function bootBahga() {
       var ang = (k / 34) * TAU;
       var rr = POND.r + 0.5;
       var x = POND.x + Math.cos(ang) * rr, z = POND.z + Math.sin(ang) * rr;
-      var s = 0.26 + (k % 2) * 0.03;
+      var s = 0.22 + (k % 3) * 0.035;
       var dg = new THREE.DodecahedronGeometry(s, 1);
-      stones.push(setColor(bake(dg, M4(x, surface(x, z) + s * 0.35, z, 0, ang, 0, 1, 0.75, 1)),
+      stones.push(setColor(bake(dg, M4(x, surface(x, z) + s * 0.16, z, rnd(-0.35, 0.35), ang + rnd(-0.5, 0.5), rnd(-0.35, 0.35), rnd(0.85, 1.25), rnd(0.55, 0.8), rnd(0.85, 1.25))),
         new THREE.Color().setHSL(0.08, 0.05, rnd(0.76, 0.95))));
     }
     var sm = new THREE.Mesh(mergeAll(stones), new THREE.MeshLambertMaterial({ map: PHOTO.stone2 || PHOTO.stone || null, bumpMap: PHOTO.stone2 || PHOTO.stone || null, bumpScale: 0.05, vertexColors: true, flatShading: true }));
@@ -1078,7 +1080,8 @@ function bootBahga() {
   /* ---------------------------------------------------------------- bench + lanterns */
   var lanterns = [];
   (function () {
-    var wood = new THREE.MeshLambertMaterial({ color: 0x8a5f3c });
+    var woodMap = PHOTO.wood || null;
+    var wood = new THREE.MeshLambertMaterial({ map: woodMap, color: woodMap ? 0xffffff : 0x8a5f3c });
     var grp = new THREE.Group();
     function box(w, h, d, x, y, z, rx) {
       var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood);
@@ -1095,8 +1098,9 @@ function bootBahga() {
     grp.rotation.y = -2.5;
     scene.add(grp);
 
-    var postMat = new THREE.MeshLambertMaterial({ color: 0x4a4a52 });
-    var glassMat = new THREE.MeshLambertMaterial({ color: 0xfff0c0, emissive: 0xffcf7a, emissiveIntensity: 0.0 });
+    var metalMap = PHOTO.metal || null;
+    var postMat = new THREE.MeshLambertMaterial({ map: metalMap, color: metalMap ? 0xbfc3c8 : 0x4a4a52 });
+    var glassMat = new THREE.MeshLambertMaterial({ color: 0xdfe3e6, emissive: 0xffcf7a, emissiveIntensity: 0.0, transparent: true, opacity: 0.92 });
     var spots = [];
     var SIDES = [1.05, -1.05];
     var NPOST = 6;
@@ -1131,9 +1135,13 @@ function bootBahga() {
     for (var i = 0; i < spots.length; i++) {
       var x = spots[i][0], z = spots[i][1], y = surface(x, z);
       var g = new THREE.Group();
-      var post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.9, 6), postMat);
+      var post = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.085, 1.9, 12), postMat);
       post.position.y = 0.95; g.add(post);
-      var cap = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.18, 8), postMat);
+      var base = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.13, 0.14, 12), postMat);
+      base.position.y = 0.07; g.add(base);
+      var collar = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.05, 12), postMat);
+      collar.position.y = 1.74; g.add(collar);
+      var cap = new THREE.Mesh(new THREE.ConeGeometry(0.185, 0.17, 12), postMat);
       cap.position.y = 2.02; g.add(cap);
       var glass = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), glassMat.clone());
       glass.position.y = 1.86; g.add(glass);
@@ -1783,6 +1791,7 @@ function bootBahga() {
     if (BG.day && BG.night) {
       BG.day.opacity = Math.min(1, Math.max(0, s.dayUp));
       BG.night.opacity = 1 - BG.day.opacity;
+      if (BG.haze) BG.haze.material.opacity = 0.35 + 0.5 * s.dayUp;
     }
     var litN = (0.58 - s.dayUp) / 0.34;
     litN = litN < 0 ? 0 : (litN > 1 ? 1 : litN);
