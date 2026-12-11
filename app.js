@@ -434,7 +434,7 @@ function bootBahga() {
     'leafinner': 'leafinner', 'grassblade': 'grassblade',
     'leaf-green': 'leaf-green', 'leaf-pink': 'leaf-pink', 'leaf-purple': 'leaf-purple',
     'flower-daisy': 'flower-daisy', 'flower-blossom': 'flower-blossom',
-    'bg-day': 'bg-day', 'bg-night': 'bg-night',
+    'bg-day': 'bg-day2', 'bg-night': 'bg-night2', 'bg-day-old': 'bg-day', 'bg-night-old': 'bg-night',
     'prop-bench': 'prop-bench', 'prop-lamp': 'prop-lamp',
     'plant-rose': 'plant-rose', 'plant-daisy2': 'plant-daisy2', 'plant-cluster': 'plant-cluster',
     'plant-tomato': 'plant-tomato', 'plant-basil': 'plant-basil', 'plant-jasmine': 'plant-jasmine',
@@ -538,40 +538,40 @@ function bootBahga() {
   /* ---------------------------------------------------------------- horizon backdrop */
   var BG = { day: null, night: null };
   (function () {
-    var geo = new THREE.CylinderGeometry(155, 155, 92, 96, 1, true);
-    function mk(src, rep) {
+    /* full wrap: the painted sky is a cylinder that closes all the way round the scene,
+       tall enough that neither its top nor its bottom edge can enter the frame, with a
+       mirrored repeat so the join is seamless by construction rather than by luck. */
+    var H = 200, CY = 6.5;
+    var geo = new THREE.CylinderGeometry(155, 155, H, 96, 1, true);
+    var bottom = CY - H / 2;
+    /* the painting is stretched from just under the horizon (hidden by the ground) up past
+       the top of the frame, so no edge of the image is ever visible */
+    var yLo = -8, yHi = 78;
+    var vLo = (yLo - bottom) / H, vHi = (yHi - bottom) / H;
+    var repY = 1 / (vHi - vLo), offY = -vLo * repY;
+    function mk(src) {
       var t = new THREE.TextureLoader().load(src);
       t.colorSpace = THREE.SRGBColorSpace;
-      t.wrapS = THREE.RepeatWrapping;
+      t.wrapS = THREE.MirroredRepeatWrapping;
       t.wrapT = THREE.ClampToEdgeWrapping;
-      t.repeat.set(rep, 1);
+      t.repeat.set(4, repY);
+      t.offset.y = offY;
       t.anisotropy = 4;
       return t;
     }
-    /* the photo's own foreground borders sit right at the waterline, where they read as
-       scraps lying on the surface; fade the bottom of the photo into the sky so the
-       horizon dissolves into distance instead of ending on a hard flower line */
-    var fade = (function () {
-      var c = document.createElement('canvas'); c.width = 4; c.height = 256;
-      var x = c.getContext('2d');
-      var g = x.createLinearGradient(0, 0, 0, 256);
-      g.addColorStop(0.00, '#ffffff');
-      g.addColorStop(0.38, '#ffffff');
-      g.addColorStop(0.47, '#b4b4b4');
-      g.addColorStop(0.56, '#000000');
-      g.addColorStop(1.00, '#000000');
-      x.fillStyle = g; x.fillRect(0, 0, 4, 256);
-      return new THREE.CanvasTexture(c);
-    })();
-    var mDay = new THREE.MeshBasicMaterial({ map: mk(tx('bg-day'), 2), side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false, fog: false });
-    var mNight = new THREE.MeshBasicMaterial({ map: mk(tx('bg-night'), 2), side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    var mDay = new THREE.MeshBasicMaterial({ map: mk(tx('bg-day')), side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false, fog: false });
+    var mNight = new THREE.MeshBasicMaterial({ map: mk(tx('bg-night')), side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false });
     var d1 = new THREE.Mesh(geo, mDay);
-    d1.position.y = 6.5; d1.renderOrder = -6; d1.frustumCulled = false;
+    d1.position.y = CY; d1.renderOrder = -6; d1.frustumCulled = false;
     scene.add(d1);
     var d2 = new THREE.Mesh(geo, mNight);
-    d2.position.y = 6.5; d2.renderOrder = -5; d2.frustumCulled = false;
+    d2.position.y = CY; d2.renderOrder = -5; d2.frustumCulled = false;
     scene.add(d2);
     BG.day = mDay; BG.night = mNight;
+    /* the colour the paintings sit on at the horizon, so distant ground can dissolve into
+       them instead of ending on a line */
+    BG.hazeDay = new THREE.Color('#fbf4e3');
+    BG.hazeNight = new THREE.Color('#2e5a7d');
   })();
 
   /* ---------------------------------------------------------------- ground */
@@ -862,6 +862,7 @@ function bootBahga() {
           'float wnd2=sin(uTime*1.1+position.x*0.6+position.z*0.8)*0.5;\n' +
           'transformed.x+=wnd2*0.03*stiff*stiff;\n');
       };
+      FOLIAGEMATS.push(covMat);
       var covMesh = new THREE.Mesh(cg, covMat);
       covMesh.frustumCulled = false;
       scene.add(covMesh);
@@ -892,6 +893,7 @@ function bootBahga() {
   var trees = [];          // collision + shadow blobs
   var trunkGeos = [];
   var leafSets = { broad: [], jacar: [], rose: [], euca: [], inner: [] };
+  var FOLIAGEMATS = [];
 
   function addBranch(list, tips, x, y, z, dir, len, rad, depth, opts) {
     var d = dir.clone().normalize();
@@ -1080,6 +1082,7 @@ function bootBahga() {
         'transformed.x+=sw*0.055;\n' +
         'transformed.z+=sw*0.045;\n');
     };
+    FOLIAGEMATS.push(mat);
     var mesh = new THREE.Mesh(g, mat);
     mesh.frustumCulled = false;
     mesh.castShadow = false; mesh.receiveShadow = true;
@@ -2292,8 +2295,15 @@ function bootBahga() {
     scene.fog.density = lerp(0.0105, 0.008, s.dayUp);
     hemi.intensity = lerp(1.18, 0.72, s.dayUp);
     if (BG.day && BG.night) {
-      BG.day.opacity = Math.min(1, Math.max(0, s.dayUp));
-      BG.night.opacity = 1 - BG.day.opacity;
+      /* crossfade through dusk, never a cut: the day painting is gone by the time the
+         night one is fully in, and both are on screen together in between */
+      var skyMix = smoothstep(0.16, 0.58, s.dayUp);
+      BG.day.opacity = skyMix;
+      BG.night.opacity = 1 - skyMix;
+      if (BG.hazeDay) {
+        fogCol.copy(BG.hazeNight).lerp(BG.hazeDay, skyMix);
+        scene.fog.color.copy(fogCol);
+      }
       if (BG.haze) BG.haze.material.opacity = 0.35 + 0.5 * s.dayUp;
       if (BG.gmask) {
         BG.gmask.material.opacity = 0.55 + 0.42 * (1 - s.dayUp);
@@ -2332,6 +2342,10 @@ function bootBahga() {
     moonSprite.material.opacity = clamp((1 - s.dayUp) * 0.95, 0, 1);
     stars.material.opacity = clamp((1 - s.dayUp) * 1.15 - 0.12, 0, 1);
     for (var fm = 0; fm < FLOWERMATS.length; fm++) FLOWERMATS[fm].color.setScalar(0.55 + 0.45 * s.dayUp);
+    /* photographic foliage was shot in daylight, so the fill light alone makes it glow at
+       night; pull it down with the light instead of letting it sit on top of the scene */
+    var folN = 0.55 + 0.45 * s.dayUp;
+    for (var fo = 0; fo < FOLIAGEMATS.length; fo++) FOLIAGEMATS[fo].color.setScalar(folN);
     waterU.uSun.value.copy(sd);
     waterU.uRip.value = 0.32 + 0.68 * s.dayUp;
     waterU.uDeep.value.copy(new THREE.Color('#0a1c26').lerp(new THREE.Color('#0e2a33'), s.dayUp));
