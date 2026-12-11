@@ -168,6 +168,19 @@ function bootBahga() {
     return tex(g.c);
   }
 
+  function warmPoolTex() {
+    var g = cv(256), x = g.x;
+    var grd = x.createRadialGradient(128, 128, 2, 128, 128, 126);
+    grd.addColorStop(0, 'rgba(255,206,140,0.95)');
+    grd.addColorStop(0.35, 'rgba(255,186,110,0.45)');
+    grd.addColorStop(0.7, 'rgba(255,170,90,0.14)');
+    grd.addColorStop(1, 'rgba(255,160,80,0)');
+    x.fillStyle = grd; x.fillRect(0, 0, 256, 256);
+    var t = new THREE.CanvasTexture(g.c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
   function glowTex() {
     var g = cv(128), x = g.x;
     var grd = x.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -974,7 +987,21 @@ function bootBahga() {
       pl.position.y = 1.86; g.add(pl);
       g.position.set(x, y, z);
       scene.add(g);
-      lanterns.push({ glass: glass, light: pl });
+      var pool = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), new THREE.MeshBasicMaterial({
+        map: warmPoolTex(), transparent: true, depthWrite: false, opacity: 0, blending: THREE.AdditiveBlending
+      }));
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(x, y + 0.04, z);
+      pool.renderOrder = 3;
+      pool.frustumCulled = false;
+      scene.add(pool);
+      var glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTex(), color: 0xffd79a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending
+      }));
+      glow.position.set(x, y + 1.86, z);
+      glow.scale.set(1.7, 1.7, 1.7);
+      scene.add(glow);
+      lanterns.push({ glass: glass, light: pl, pool: pool, glow: glow });
     }
   })();
 
@@ -1597,6 +1624,15 @@ function bootBahga() {
     scene.fog.color.copy(fogCol);
     scene.fog.density = lerp(0.026, 0.016, s.dayUp);
     hemi.intensity = lerp(0.40, 0.72, s.dayUp);
+    var litN = (0.58 - s.dayUp) / 0.34;
+    litN = litN < 0 ? 0 : (litN > 1 ? 1 : litN);
+    for (var li = 0; li < lanterns.length; li++) {
+      var LO = lanterns[li];
+      if (LO.light) LO.light.intensity = 2.1 * litN;
+      if (LO.glass && LO.glass.material) LO.glass.material.emissiveIntensity = 1.7 * litN;
+      if (LO.pool) LO.pool.material.opacity = 0.8 * litN;
+      if (LO.glow) LO.glow.material.opacity = 0.9 * litN;
+    }
     dappleU.up.value = clamp((s.dayUp - 0.25) / 0.55, 0.0, 1.0);
     hemi.color.copy(new THREE.Color('#243a5c').lerp(new THREE.Color('#bfe0ff'), s.dayUp));
     hemi.groundColor.setHex(0x3a4a2a);
