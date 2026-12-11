@@ -423,11 +423,32 @@ function bootBahga() {
   }
 
   /* ---------------------------------------------------------------- photo textures (generated) */
+  /* ---------------------------------------------------------------- texture table
+     Every surface and prop the app loads is named here. To swap a photograph for a
+     painted version, change the filename on the right; nothing else in the file
+     needs to move. Keys are the logical names used at the call sites. */
+  var TEX = {
+    'grass': 'grass', 'soil': 'soil', 'path': 'path', 'stone': 'stone', 'bark': 'bark',
+    'lawn2': 'lawn2', 'soil2': 'soil2', 'path2': 'path2', 'stone2': 'stone2', 'bark2': 'bark2',
+    'wood': 'wood', 'wood2': 'wood2', 'metal': 'metal', 'metal2': 'metal2',
+    'leafinner': 'leafinner', 'grassblade': 'grassblade',
+    'leaf-green': 'leaf-green', 'leaf-pink': 'leaf-pink', 'leaf-purple': 'leaf-purple',
+    'flower-daisy': 'flower-daisy', 'flower-blossom': 'flower-blossom',
+    'bg-day': 'bg-day', 'bg-night': 'bg-night',
+    'prop-bench': 'prop-bench', 'prop-lamp': 'prop-lamp',
+    'plant-rose': 'plant-rose', 'plant-daisy2': 'plant-daisy2', 'plant-cluster': 'plant-cluster',
+    'plant-tomato': 'plant-tomato', 'plant-basil': 'plant-basil', 'plant-jasmine': 'plant-jasmine',
+    'foliage-broad': 'foliage-broad', 'foliage-jacar': 'foliage-jacar',
+    'foliage-rose': 'foliage-rose', 'foliage-euca': 'foliage-euca',
+    'tool-dig': 'tool-dig'
+  };
+  function tx(name) { return 'tex/' + (TEX[name] || name) + '.webp'; }
+
   var PHOTO = {};
   (function () {
     var L = new THREE.TextureLoader();
     function load(name, rx, ry) {
-      var t = L.load('tex/' + name + '.jpg');
+      var t = L.load(tx(name));
       t.colorSpace = THREE.SRGBColorSpace;
       t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(rx, ry);
@@ -452,7 +473,7 @@ function bootBahga() {
 
   var LEAF = {};
   ['green', 'pink', 'purple'].forEach(function (k) {
-    var t = new THREE.TextureLoader().load('tex/leaf-' + k + '.png');
+    var t = new THREE.TextureLoader().load(tx('leaf-' + k));
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
     LEAF[k] = t;
@@ -460,14 +481,14 @@ function bootBahga() {
   /* photographic foliage: canopy cut-outs + a seamless leaf interior */
   var FOLIAGE = {};
   [['broad', 'foliage-broad'], ['jacar', 'foliage-jacar'], ['rose', 'foliage-rose'], ['euca', 'foliage-euca']].forEach(function (p) {
-    var t = new THREE.TextureLoader().load('tex/' + p[1] + '.png');
+    var t = new THREE.TextureLoader().load(tx(p[1]));
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
     FOLIAGE[p[0]] = t;
   });
   (function () {
     /* the seamless interior gets a canopy-shaped alpha, otherwise the card is a rectangle by construction */
-    var t = new THREE.TextureLoader().load('tex/leafinner.jpg', function (tx) {
+    var t = new THREE.TextureLoader().load(tx('leafinner'), function (tx) {
       var img = tx && tx.image;
       if (!img || !img.width) return;
       var cv = document.createElement('canvas');
@@ -502,7 +523,7 @@ function bootBahga() {
   (function () {
     var ring = new THREE.RingGeometry(62, 158, 96, 1);
     ring.rotateX(-Math.PI / 2);
-    var t = new THREE.TextureLoader().load('tex/lawn2.jpg');
+    var t = new THREE.TextureLoader().load(tx('lawn2'));
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(30, 30);
@@ -540,8 +561,8 @@ function bootBahga() {
       x.fillStyle = g; x.fillRect(0, 0, 4, 256);
       return new THREE.CanvasTexture(c);
     })();
-    var mDay = new THREE.MeshBasicMaterial({ map: mk('tex/bg-day.jpg', 2), side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false, fog: false });
-    var mNight = new THREE.MeshBasicMaterial({ map: mk('tex/bg-night.jpg', 2), side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    var mDay = new THREE.MeshBasicMaterial({ map: mk(tx('bg-day'), 2), side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false, fog: false });
+    var mNight = new THREE.MeshBasicMaterial({ map: mk(tx('bg-night'), 2), side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false });
     var d1 = new THREE.Mesh(geo, mDay);
     d1.position.y = 6.5; d1.renderOrder = -6; d1.frustumCulled = false;
     scene.add(d1);
@@ -573,7 +594,7 @@ function bootBahga() {
   scene.add(groundMesh);
   var lawnDet = null;
   (function () {
-    var t = new THREE.TextureLoader().load('tex/lawn2.jpg');
+    var t = new THREE.TextureLoader().load(tx('lawn2'));
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(9.5, 9.5);
@@ -736,7 +757,7 @@ function bootBahga() {
         tex.image = cv;
         tex.needsUpdate = true;
       };
-      img.src = 'tex/grassblade.webp';
+      img.src = tx('grassblade');
     })();
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
@@ -1099,14 +1120,14 @@ function bootBahga() {
   }
   var FLOWERMATS = [];
   var FLOWER = {
-    daisy: featherTex('tex/flower-daisy.png', 5, 0.1),
-    blossom: featherTex('tex/flower-blossom.png', 5, 0.1)
+    daisy: featherTex(tx('flower-daisy'), 5, 0.1),
+    blossom: featherTex(tx('flower-blossom'), 5, 0.1)
   };
   Object.keys(FLOWER).forEach(function (k) { FLOWER[k].colorSpace = THREE.SRGBColorSpace; FLOWER[k].anisotropy = 4; });
   (function () {
     var sets = { daisy: [], blossom: [] };
     var leafGeos = [];
-    var leafTex = new THREE.TextureLoader().load('tex/leaf-green.png');
+    var leafTex = new THREE.TextureLoader().load(tx('leaf-green'));
     leafTex.colorSpace = THREE.SRGBColorSpace;
     leafTex.anisotropy = 4;
     var cols = ['#ffffff', '#fff6fb', '#fdf4ff', '#fffdf2', '#f4f8ff'];
@@ -1242,7 +1263,7 @@ function bootBahga() {
     }
     Object.keys(geosByKind).forEach(function (key) {
       if (!geosByKind[key].length) return;
-      var tex = featherTex('tex/plant-' + key + '.png', 3, 0.12);
+      var tex = featherTex(tx('plant-' + key), 3, 0.12);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
       var mesh = new THREE.Mesh(mergeAll(geosByKind[key]), new THREE.MeshLambertMaterial({
@@ -1415,7 +1436,7 @@ function bootBahga() {
     box(0.07, 0.44, 0.44, 0.68, 0.22, 0);
     box(0.06, 0.52, 0.06, -0.68, 0.72, -0.26, -0.16);
     box(0.06, 0.52, 0.06, 0.68, 0.72, -0.26, -0.16);
-    var bTex = new THREE.TextureLoader().load('tex/prop-bench.webp');
+    var bTex = new THREE.TextureLoader().load(tx('prop-bench'));
     bTex.colorSpace = THREE.SRGBColorSpace;
     bTex.anisotropy = 4;
     var bMat = new THREE.MeshLambertMaterial({ map: bTex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, color: 0xffffff });
@@ -1434,7 +1455,7 @@ function bootBahga() {
 
     var metalMap = PHOTO.metal2 || PHOTO.metal || null;
     var postMat = new THREE.MeshLambertMaterial({ map: metalMap, color: metalMap ? 0xffffff : 0x4a4a52 });
-    var lampTex = new THREE.TextureLoader().load('tex/prop-lamp.webp');
+    var lampTex = new THREE.TextureLoader().load(tx('prop-lamp'));
     lampTex.colorSpace = THREE.SRGBColorSpace;
     lampTex.anisotropy = 4;
     var lampMat = new THREE.MeshLambertMaterial({ map: lampTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, color: 0xffffff });
