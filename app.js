@@ -32,7 +32,6 @@ function bootBahga() {
   renderer.toneMappingExposure = 1.02;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.shadowMap.autoUpdate = false;
 
   var scene = new THREE.Scene();
   var camera = new THREE.PerspectiveCamera(64, 1, 0.08, 420);
@@ -680,17 +679,15 @@ function bootBahga() {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     var pos = [], nor = [], col = [], uvs = [], stiff = [];
-    var clumps = 4600;
+    var clumps = 5800;
     var cBase = new THREE.Color('#7d9a55'), cTip = new THREE.Color('#e8f2cf');
     for (var t = 0; t < clumps; t++) {
-      var ang = rnd(0, TAU), rad = 28 * Math.pow(Math.random(), 0.62);
+      var ang = rnd(0, TAU), rad = Math.sqrt(Math.random()) * 13.5;
       var bx = Math.cos(ang) * rad, bz = Math.sin(ang) * rad;
       if (pondDepth(bx, bz) > 0.12) continue;
       if (nearBed(bx, bz, 0.92)) continue;
       var pd = pathDist(bx, bz);
-      if (pd < 1.35) continue;
-      var dSpawn = Math.hypot(bx - 3.05, bz - 13.4);
-      if (dSpawn < 3.2 && Math.random() < 0.55) continue;
+      if (pd < 0.95) continue;
       var gy = surface(bx, bz) - 0.02;
       var w = rnd(0.24, 0.44), h = w * rnd(0.85, 1.45);
       var tint = rnd(0.76, 1.14);
@@ -725,54 +722,6 @@ function bootBahga() {
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     g.setAttribute('stiff', new THREE.Float32BufferAttribute(stiff, 1));
-    var cover = [];
-    for (var cv2 = 0; cv2 < 1900; cv2++) {
-      var ca2 = rnd(0, TAU), cr2 = 26 * Math.pow(Math.random(), 0.55);
-      var cxp = Math.cos(ca2) * cr2, czp = Math.sin(ca2) * cr2;
-      if (pondDepth(cxp, czp) > 0.12 || nearBed(cxp, czp, 0.8) || pathDist(cxp, czp) < 1.2) continue;
-      var cgy = surface(cxp, czp) - 0.02;
-      var cw = rnd(0.10, 0.20), chh = cw * rnd(0.5, 1.1);
-      var caa = rnd(0, TAU);
-      for (var cc2 = 0; cc2 < 2; cc2++) {
-        var a2 = caa + cc2 * Math.PI / 2;
-        var dx2 = Math.cos(a2) * cw * 0.5, dz2 = Math.sin(a2) * cw * 0.5;
-        var n2 = new THREE.Vector3(-Math.sin(a2) * 0.3, 1, Math.cos(a2) * 0.3).normalize();
-        var q2 = [[cxp - dx2, cgy, czp - dz2, 0, 0], [cxp + dx2, cgy, czp + dz2, 1, 0],
-          [cxp - dx2, cgy + chh, czp - dz2, 0, 1], [cxp + dx2, cgy, czp + dz2, 1, 0],
-          [cxp + dx2, cgy + chh, czp + dz2, 1, 1], [cxp - dx2, cgy + chh, czp - dz2, 0, 1]];
-        for (var qq = 0; qq < 6; qq++) {
-          var vv = q2[qq];
-          cover.push(vv[0], vv[1], vv[2]);
-          cover.push(n2.x, n2.y, n2.z);
-          var k2 = 0.42 + 0.30 * vv[4];
-          cover.push(k2, k2 * 1.04, k2 * 0.86);
-          cover.push(vv[3], vv[4]);
-          cover.push(vv[4]);
-        }
-      }
-    }
-    var cg = new THREE.BufferGeometry();
-    cg.setAttribute('position', new THREE.Float32BufferAttribute(cover, 3));
-    cg.setAttribute('normal', new THREE.Float32BufferAttribute(cover.slice(3), 3));
-    var covPos = [], covNor = [], covCol = [], covUv = [], covSt = [];
-    for (var ci2 = 0; ci2 < cover.length; ci2 += 11) {
-      covPos.push(cover[ci2], cover[ci2 + 1], cover[ci2 + 2]);
-      covNor.push(cover[ci2 + 3], cover[ci2 + 4], cover[ci2 + 5]);
-      covCol.push(cover[ci2 + 6], cover[ci2 + 7], cover[ci2 + 8]);
-      covUv.push(cover[ci2 + 9], cover[ci2 + 10]);
-      covSt.push(cover[ci2 + 10]);
-    }
-    cg.setAttribute('position', new THREE.Float32BufferAttribute(covPos, 3));
-    cg.setAttribute('normal', new THREE.Float32BufferAttribute(covNor, 3));
-    cg.setAttribute('color', new THREE.Float32BufferAttribute(covCol, 3));
-    cg.setAttribute('uv', new THREE.Float32BufferAttribute(covUv, 2));
-    cg.setAttribute('stiff', new THREE.Float32BufferAttribute(covSt, 1));
-    var covMat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide });
-    covMat.onBeforeCompile = mat0 => mat0;
-    var covMesh = new THREE.Mesh(cg, covMat);
-    covMesh.frustumCulled = false;
-    scene.add(covMesh);
-
     var mat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide });
     mat.onBeforeCompile = function (sh) {
       sh.uniforms.uTime = uTime;
@@ -869,7 +818,7 @@ function bootBahga() {
       var fv = rnd(0.62, 0.78);
       leafSets.inner.push(setColor(bake(ig, im2), new THREE.Color(fv, fv, fv)));
     }
-    trees.push({ x: cx, z: cz, r: Math.max(trunkR * 2.6, spread * 0.85) });
+    trees.push({ x: cx, z: cz, r: trunkR * 2.6 });
     treeShadows.push({ x: cx, z: cz, r: Math.max(1.5, spread * 1.15) });
   }
 
@@ -885,11 +834,11 @@ function bootBahga() {
   addTree(9.8, -8.6, mix(TYPE_TALL, { h: 7.6, species: 'broad', leafScale: 0.95, trunkR: 0.24 }));
   addTree(11.2, 4.6, mix(TYPE_SPREAD, { h: 5.4, species: 'euca', leafScale: 1.05, trunkR: 0.22 }));
   addTree(-12.4, -4.2, mix(TYPE_TALL, { h: 6.8, species: 'broad', leafScale: 0.9, trunkR: 0.24 }));
-  addTree(-5.6, 9.0, mix(TYPE_BLOSSOM, { h: 4.6, species: 'rose', leafScale: 0.9, trunkR: 0.19 }));
+  addTree(-3.4, 9.6, mix(TYPE_BLOSSOM, { h: 4.6, species: 'rose', leafScale: 0.9, trunkR: 0.19 }));
   addTree(10.9, 15.6, mix(TYPE_BLOSSOM, { h: 4.8, species: 'rose', leafScale: 0.9, trunkR: 0.19 }));
   addTree(-14.2, 10.4, mix(TYPE_SPREAD, { h: 5.4, species: 'jacar', leafScale: 0.95, trunkR: 0.22 }));
   addTree(13.6, -13.4, mix(TYPE_TALL, { h: 6.2, species: 'jacar', leafScale: 0.9, trunkR: 0.22 }));
-  addTree(10.4, 8.6, mix(TYPE_SPREAD, { h: 5.8, species: 'jacar', leafScale: 1.05, trunkR: 0.26, cards: 4 }));
+  addTree(6.6, 9.2, mix(TYPE_SPREAD, { h: 5.8, species: 'jacar', leafScale: 1.05, trunkR: 0.26, cards: 4 }));
   addTree(-7.8, -6.4, mix(TYPE_TALL, { h: 6.6, species: 'jacar', leafScale: 1.0, trunkR: 0.24, cards: 4 }));
   addTree(0.6, -16.4, mix(TYPE_SPREAD, { h: 5.0, species: 'broad', leafScale: 0.95, trunkR: 0.2 }));
 
@@ -954,11 +903,11 @@ function bootBahga() {
     var SX = 0.42, SZ = 0.34;   /* shadows fall to the right and toward the camera, matching the backdrop */
     for (var i = 0; i < contactShadows.length; i++) {
       var c = contactShadows[i];
-      var g = new THREE.PlaneGeometry(c.r * 3.6, c.r * 3.0);
+      var g = new THREE.PlaneGeometry(c.r * 2.6, c.r * 2.1);
       geos.push(bake(g, M4(c.x + SX * c.r, c.y + 0.035, c.z + SZ * c.r, -Math.PI / 2, 0, 0)));
     }
     var mesh = new THREE.Mesh(mergeAll(geos), new THREE.MeshBasicMaterial({
-      map: tex, transparent: true, depthWrite: false, color: 0x1b2415, opacity: 0.42
+      map: tex, transparent: true, depthWrite: false, color: 0x1b2415, opacity: 0.5
     }));
     mesh.renderOrder = 2;
     mesh.frustumCulled = false;
@@ -1007,8 +956,8 @@ function bootBahga() {
     var cols = ['#ffffff', '#fff0f6', '#ffe3ee', '#fffbe0', '#f2e8ff', '#ffe9d6'];
     for (var b = 0; b < beds.length; b++) {
       var bc = beds[b];
-      for (var i = 0; i < 14; i++) {
-        var ba = (i / 14) * TAU + rnd(-0.08, 0.08);
+      for (var i = 0; i < 24; i++) {
+        var ba = (i / 24) * TAU + rnd(-0.08, 0.08);
         var br = rnd(0.55, 0.95);
         var x = bc[0] + Math.cos(ba) * br, z = bc[1] + Math.sin(ba) * br;
         if (pondDepth(x, z) > 0.05 || pathDist(x, z) < 1.1) continue;
@@ -1017,8 +966,8 @@ function bootBahga() {
         var kind = Math.random() < 0.62 ? 'daisy' : 'blossom';
         var geos = sets[kind];
         var tint = new THREE.Color(pick(cols));
-        var s = rnd(0.12, 0.24);
-        var st = new THREE.PlaneGeometry(0.02, hh);
+        var s = rnd(0.26, 0.46);
+        var st = new THREE.PlaneGeometry(0.022, hh);
         st.translate(0, hh / 2, 0);
         geos.push(setColor(bake(st, M4(x, y, z, 0, rnd(0, TAU), 0)), new THREE.Color('#54763c')));
         for (var k = 0; k < 2; k++) {
@@ -1035,7 +984,7 @@ function bootBahga() {
     }
     for (var rb = 0; rb < borderRows.length; rb++) {
       var rx = borderRows[rb][0], rz = borderRows[rb][1];
-      for (var ri = 0; ri < 12; ri++) {
+      for (var ri = 0; ri < 22; ri++) {
         var fx = rx + rnd(-1.5, 1.5), fz = rz + rnd(-1.5, 1.5);
         if (pathDist(fx, fz) < 1.15 || pondDepth(fx, fz) > 0.05 || nearBed(fx, fz, 0.9)) continue;
         var fy = surface(fx, fz);
@@ -1043,7 +992,7 @@ function bootBahga() {
         var fkind = Math.random() < 0.6 ? 'daisy' : 'blossom';
         var fgeos = sets[fkind];
         var ftint = new THREE.Color(pick(cols));
-        var fs = rnd(0.11, 0.22);
+        var fs = rnd(0.24, 0.42);
         var fst = new THREE.PlaneGeometry(0.02, fhh);
         fst.translate(0, fhh / 2, 0);
         fgeos.push(setColor(bake(fst, M4(fx, fy, fz, 0, rnd(0, TAU), 0)), new THREE.Color('#54763c')));
@@ -1060,69 +1009,6 @@ function bootBahga() {
         side: THREE.DoubleSide, vertexColors: true, color: 0xffffff
       });
       var mesh = new THREE.Mesh(g, mat);
-      mesh.frustumCulled = false;
-      mesh.receiveShadow = true;
-      scene.add(mesh);
-    });
-  })();
-
-  /* ---------------------------------------------------------------- lawn patches (breaks up the mid-ground band) */
-  (function () {
-    var tex = softDiscTex(0.62);
-    var geos = [];
-    for (var i = 0; i < 46; i++) {
-      var a = rnd(0, TAU), r = rnd(6, 27);
-      var x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (pondDepth(x, z) > 0.03) continue;
-      var w = rnd(1.4, 4.2), h = w * rnd(0.6, 1.1);
-      var g = new THREE.PlaneGeometry(w, h);
-      geos.push(bake(g, M4(x, surface(x, z) + 0.02, z, -Math.PI / 2, 0, rnd(0, TAU))));
-    }
-    if (!geos.length) return;
-    var m = new THREE.Mesh(mergeAll(geos), new THREE.MeshBasicMaterial({
-      map: tex, transparent: true, depthWrite: false, color: 0x3f5230, opacity: 0.24
-    }));
-    m.renderOrder = 1;
-    m.frustumCulled = false;
-    scene.add(m);
-  })();
-
-  /* ---------------------------------------------------------------- planted borders (photo cut-outs) */
-  (function () {
-    var kinds = ['rose', 'daisy2', 'cluster', 'tomato', 'basil', 'jasmine'];
-    var spots = [];
-    var rows = [[4.2, 12.2], [4.2, 10.0], [4.2, 7.8], [4.2, 5.6], [8.2, 12.2], [8.2, 9.8], [8.2, 7.4], [8.2, 5.0],
-      [-2.6, 3.2], [-5.4, 2.2], [-8.4, -3.2], [2.6, 1.4]];
-    for (var r = 0; r < rows.length; r++) spots.push(rows[r]);
-    var geosByKind = {};
-    for (var k = 0; k < kinds.length; k++) geosByKind[kinds[k]] = [];
-    for (var i = 0; i < spots.length; i++) {
-      var kind = kinds[i % kinds.length];
-      var list = geosByKind[kind];
-      var n = rndi(2, 4);
-      for (var j = 0; j < n; j++) {
-        var x = spots[i][0] + rnd(-0.7, 0.7), z = spots[i][1] + rnd(-0.7, 0.7);
-        if (pathDist(x, z) < 1.35 || pondDepth(x, z) > 0.04 || nearBed(x, z, 0.7)) continue;
-        var y = surface(x, z);
-        var h = rnd(0.55, 0.95);
-        var w = h * rnd(0.85, 1.1);
-        var a = rnd(0, TAU);
-        for (var c = 0; c < 2; c++) {
-          var g = new THREE.PlaneGeometry(w, h);
-          geosByKind[kind].push(setColor(bake(g, M4(x, y + h / 2, z, 0, a + c * Math.PI / 2, 0, 1, 1, 1)),
-            new THREE.Color(1, 1, 1)));
-        }
-        contactShadows.push({ x: x, z: z, r: w * 0.7, y: y });
-      }
-    }
-    Object.keys(geosByKind).forEach(function (key) {
-      if (!geosByKind[key].length) return;
-      var tex = new THREE.TextureLoader().load('tex/plant-' + key + '.png');
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
-      var mesh = new THREE.Mesh(mergeAll(geosByKind[key]), new THREE.MeshLambertMaterial({
-        map: tex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true, color: 0xffffff
-      }));
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
       scene.add(mesh);
@@ -1238,7 +1124,7 @@ function bootBahga() {
     var bH = 1.55, bW = bH * (1024 / 636);
     var bx = 3.6, bz = 3.4, by = surface(bx, bz);
     var bb = new THREE.Mesh(new THREE.PlaneGeometry(bW, bH), bMat);
-    bb.position.set(bx, by + bH / 2 - 0.22, bz);
+    bb.position.set(bx, by + bH / 2 - 0.04, bz);
     bb.rotation.y = -2.55;
     scene.add(bb);
     var shTex = softDiscTex(0.5);
@@ -1648,13 +1534,7 @@ function bootBahga() {
       for (var k = 0; k < SEEDS.length; k++) if (SEEDS[k].id === rec.seed) seed = SEEDS[k];
       var st = stageOf(growthNow(rec));
       var row2 = document.createElement('div'); row2.className = 'plantRow';
-      var when = '';
-      if (rec.plantedAt) {
-        var pd = new Date(rec.plantedAt);
-        when = ar(pd.getDate()) + ' ' + MON[pd.getMonth()];
-      }
-      row2.innerHTML = '<span>' + (seed ? seed.name : rec.seed) + '</span><span>' + STAGE_NAME[st] +
-        '</span><span class="pdate">' + when + '</span>';
+      row2.innerHTML = '<span>' + (seed ? seed.name : rec.seed) + '</span><span>' + STAGE_NAME[st] + '</span>';
       pl.appendChild(row2);
     }
     if (!any) pl.innerHTML = '<div class="emptyNote">لسه مغروش حاجة. روحي لأرض فاضية، احفري واغرسي بذرة.</div>';
@@ -1762,14 +1642,11 @@ function bootBahga() {
     if (!activePlot) return;
     var rec = plotRecord(activePlot.id);
     if (act === 'dig') {
-      playDig(activePlot);
-      setTimeout(function () {
-        rec.dug = true;
-        store.save();
-        applyPlotLook(activePlot);
-        updatePrompt(true);
-        openSeeds();
-      }, 820);
+      rec.dug = true;
+      store.save();
+      applyPlotLook(activePlot);
+      updatePrompt(true);
+      openSeeds();
     } else if (act === 'plant') {
       openSeeds();
     } else if (act === 'water') {
@@ -1783,46 +1660,6 @@ function bootBahga() {
 
   /* little watering splash */
   var drops = [];
-  var digBusy = false;
-  function playDig(p) {
-    if (digBusy) return;
-    digBusy = true;
-    var el = document.getElementById('digTool');
-    if (digEl) { try { digEl.currentTime = 0; digEl.play(); } catch (e) {} }
-    spawnDirt(p);
-    if (el) {
-      el.classList.add('on');
-      var swings = 3, i = 0;
-      (function swing() {
-        if (i >= swings) {
-          setTimeout(function () { el.classList.remove('on'); digBusy = false; }, 220);
-          return;
-        }
-        el.classList.remove('swing');
-        void el.offsetWidth;
-        el.classList.add('swing');
-        i++;
-        setTimeout(swing, 400);
-      })();
-    } else {
-      digBusy = false;
-    }
-  }
-
-  function spawnDirt(p) {
-    for (var i = 0; i < 18; i++) {
-      var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0x6a4a2c, transparent: true, opacity: 0.95, depthWrite: false }));
-      var sc = rnd(0.05, 0.11);
-      s.scale.set(sc, sc, 1);
-      s.position.set(p.x + rnd(-0.22, 0.22), p.y + rnd(0.02, 0.12), p.z + rnd(-0.22, 0.22));
-      s.userData.v = rnd(0.5, 1.5);
-      s.userData.vx = rnd(-0.7, 0.7);
-      s.userData.vz = rnd(-0.7, 0.7);
-      s.userData.dirt = true;
-      scene.add(s); drops.push(s);
-    }
-  }
-
   function spawnWater(p) {
     for (var i = 0; i < 14; i++) {
       var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0x9fd6ff, transparent: true, opacity: 0.9, depthWrite: false }));
@@ -1837,12 +1674,7 @@ function bootBahga() {
     for (var i = drops.length - 1; i >= 0; i--) {
       var s = drops[i];
       s.position.y -= s.userData.v * dt;
-      if (s.userData.dirt) {
-        s.userData.v -= dt * 2.6;
-        s.position.x += s.userData.vx * dt;
-        s.position.z += s.userData.vz * dt;
-      }
-      s.material.opacity -= dt * (s.userData.dirt ? 0.9 : 1.4);
+      s.material.opacity -= dt * 1.4;
       if (s.material.opacity <= 0) { scene.remove(s); drops.splice(i, 1); }
     }
   }
@@ -1996,10 +1828,6 @@ function bootBahga() {
       BG.day.opacity = Math.min(1, Math.max(0, s.dayUp));
       BG.night.opacity = 1 - BG.day.opacity;
       if (BG.haze) BG.haze.material.opacity = 0.35 + 0.5 * s.dayUp;
-      if (BG.gmask) {
-        BG.gmask.material.opacity = 0.55 + 0.42 * (1 - s.dayUp);
-        BG.gmask.material.color.copy(fogCol).multiplyScalar(0.85 + 0.15 * s.dayUp);
-      }
     }
     var litN = (0.58 - s.dayUp) / 0.34;
     litN = litN < 0 ? 0 : (litN > 1 ? 1 : litN);
@@ -2012,15 +1840,12 @@ function bootBahga() {
     dappleU.up.value = clamp((s.dayUp - 0.25) / 0.55, 0.0, 1.0);
     hemi.color.copy(new THREE.Color('#243a5c').lerp(new THREE.Color('#bfe0ff'), s.dayUp));
     hemi.groundColor.setHex(0x3a4a2a);
-    var ang0 = ((hour - 6) / 12) * Math.PI;
-    var sunEl = Math.sin(ang0);
-    var warm = clamp(1 - Math.max(sunEl, 0) * 1.7, 0, 1);
-    sun.intensity = lerp(0.26, 2.6, s.dayUp) * (1 - warm * 0.3);
-    var dayCol = new THREE.Color('#fff6e6').lerp(new THREE.Color('#ff9a55'), warm * 0.9);
-    sun.color.copy(new THREE.Color('#8fa6d8').lerp(dayCol, s.dayUp));
+    sun.intensity = lerp(0.26, 2.75, s.dayUp);
+    sun.color.copy(new THREE.Color('#9fb6e0').lerp(new THREE.Color('#fff3d9'), s.dayUp));
     fill.intensity = lerp(0.10, 0.26, s.dayUp);
-    var ang = ang0;
-    var sd = new THREE.Vector3(-Math.cos(ang) * 0.62, Math.max(sunEl, -0.2) * 1.15, -0.42).normalize();
+    var ang = ((hour - 6) / 12) * Math.PI;
+    var sunEl = Math.sin(ang);
+    var sd = new THREE.Vector3(Math.cos(ang) * 0.9, Math.max(sunEl, -0.2) * 1.1, 0.42).normalize();
     if (sd.y > 0.72) { sd.y = 0.72; sd.normalize(); }
     skyU.uSunDir.value.copy(sd);
     sunDirWorld.copy(sd);
@@ -2043,7 +1868,6 @@ function bootBahga() {
     }
     fireflies.pts.material.opacity = clamp((1 - s.dayUp) * 0.95, 0, 1);
     for (var b = 0; b < butterflies.length; b++) butterflies[b].material.opacity = clamp(s.dayUp, 0, 1);
-    if (bees) for (var bi = 0; bi < bees.length; bi++) bees[bi].material.opacity = clamp(s.dayUp * 0.95, 0, 1);
     var isNight = s.dayUp < 0.45;
     document.body.classList.toggle('night', isNight);
     var mt = document.querySelector('meta[name=theme-color]');
@@ -2114,100 +1938,33 @@ function bootBahga() {
   var LINES = ['كل يوم بيبدأ من أول وجديد، مهما كان امبارح.', 'خدي نفس عميق، الدنيا واسعة.'];
   /* أمثال مصرية — مجموعة لوحدها، زرار يبدّل بينها وبين سطر اليوم */
   var PROVERBS = [
+    'اللي على راسه بطحة بيحسس عليها',
+    'القرد في عين أمه غزال',
+    'الجمل ما بيشوفش حدبته',
+    'اللي فات مات',
+    'الطمع يقل ما جمع',
+    'إيد واحدة ما تسقفش',
+    'اللي يعيش ياما يشوف',
     'الصبر مفتاح الفرج',
     'كل تأخيرة وفيها خيرة',
     'الجار قبل الدار',
-    'اللي عايز الورد يصبر على الشوك',
-    'إيد واحدة ما تسقفش',
-    'القرش الأبيض لليوم الأسود',
-    'الكلام من فضة والسكوت من دهب',
-    'الحيطان ليها ودان',
-    'اللي بيته من إزاز ما يحدفش الناس بالطوب',
+    'اللي اختشوا ماتوا',
+    'اللي ما يعرف الصقر يشويه',
     'باب النجار مخلع',
-    'اللي يسأل ما يتوهش',
-    'امشي عدل يحتار عدوك فيك',
-    'اللي فات مات',
-    'اللي يعيش ياما يشوف',
-    'العين بصيرة والإيد قصيرة',
-    'الجواب بيبان من عنوانه',
-    'من طلب العلا سهر الليالي',
-    'الحاجة أم الاختراع',
+    'القرش الأبيض لليوم الأسود',
+    'اللي عايز الورد يصبر على الشوك',
     'عصفور في اليد أحسن من عشرة على الشجرة',
-    'اللي على راسه بطحة بيحسس عليها',
-    'الطمع يقل ما جمع',
+    'الحاجة أم الاختراع',
+    'من طلب العلا سهر الليالي',
     'ضربني وبكى وسبقني واشتكى',
-    'الطيور على أشكالها تقع',
-    'الحركة بركة',
-    'العلم نور',
-    'الباب اللي يجيلك منه الريح سده واستريح',
-    'الجمل ما بيشوفش حدبته',
-    'اللي يشوف بلاوي غيره تهون عليه بلاويه',
-    'القناعة كنز لا يفنى',
-    'الصيت ولا الغنى',
-    'العجلة من الشيطان والتأني من الرحمن',
-    'من خرج من داره اتقل مقداره',
-    'ابن الوز عوام',
-    'كل شيء إذا زاد عن حده انقلب لضده',
-    'من سار على الدرب وصل',
-    'رضا الناس غاية لا تدرك',
-    'المال السايب يعلم السرقة',
-    'الوقت من ذهب'
+    'الحيطان ليها ودان',
+    'امشي عدل يحتار عدوك فيك',
+    'الجواب بيبان من عنوانه',
+    'اللي بيته من إزاز ما يحدفش الناس بالطوب',
+    'العين بصيرة والإيد قصيرة',
+    'الكلام من فضة والسكوت من دهب',
+    'اللي يسأل ما يتوهش'
   ];
-
-  /* جمل للنساء: ست مصرية بتكلم صحبتها */
-  var KIND = [
-    'يومك طويل وأنا عارفة، بس خدي بالك من نفسك شوية النهاردة.',
-    'لو حسّيتي إن طاقتك خلصت، يبقى محتاجة تقعدي مش محتاجة تكملي.',
-    'مش كل حاجة لازم تتعمل النهاردة.',
-    'البيت مش هيقع لو استريحتي ساعة.',
-    'إنتي مش مقصّرة، إنتي بس تعبانة.',
-    'في حاجات كتير عملتيها ومحدش شافها، وأنا شايفاها.',
-    'الطفل اللي مش عارف ينام ده مش تقصير منك، ده طفل مش عارف ينام.',
-    'لو يوم صعب خلاك تتنرفزي، فده اليوم اللي كان وحش، مش إنتي.',
-    'اسمعي نفسك قبل ما تسمعي حد.',
-    'الكلام اللي بيتقال عليكي مش بيحدد إنتي مين.',
-    'جسمك بيتكلم معاكي، اسمعيه بدل ما تخاصميه.',
-    'شوية صمت في اليوم بتعمل أكتر من ساعة كلام.',
-    'لو الدنيا زحمة في دماغك، اعملي حاجة واحدة صغيرة وخلاص.',
-    'مش مطلوب منك تكوني مبسوطة طول الوقت.',
-    'زعلك ليه حق، متخبيش عنه.',
-    'لما تحسي إنك لوحدك، افتكري إن في حد بيفكر فيكي دلوقتي.',
-    'الشغل مش هيخلص، بس إنتي لازم تخلصي منه شوية.',
-    'متقارنيش نفسك بحد، كل واحدة ماشية في طريقها.',
-    'حاجات كتير عدّت عليكي وإنتي لسه واقفة، وده مش سهل.',
-    'خدي نفس عميق، مش عشان حاجة، عشان إنتي محتاجة.',
-    'لو حاسة إنك مش قادرة، ده مش ضعف، ده رصيد خلص ومحتاج يتزود.',
-    'الكوباية الفاضية مش هتسقي حد.',
-    'لو يومك كله مشي غلط، لسه في بكرة.',
-    'متعتذريش عن تعبك.',
-    'من حقك تقولي لأ من غير ما تشرحي.',
-    'الراحة مش مكافأة، الراحة حق.',
-    'في حاجات مش لازم تفهميها عشان تعدي.',
-    'إنتي شايلة ناس كتير، ومن حقك حد يشيلك إنتي كمان شوية.',
-    'لو حد زعّلك، متخليش زعله يبقى شغلك.',
-    'يوم صعب مش معناه حياة صعبة.',
-    'حبة حبة، ومش لازم كل حاجة تكون مظبوطة.',
-    'غلطك مش هويتك.',
-    'الشغل اللي بتعمليه في البيت مش بيبان، بس هو شغل حقيقي.',
-    'لو عيطتي، ده مش بيخبّي حاجة، ده بيريّح.',
-    'اللي بيحبك هيسمعك، واللي مش هيسمعك مش محتاج منك حاجة.',
-    'إنتي مش مسؤولة عن مزاج كل اللي حواليكي.',
-    'نفسك في حاجة؟ اعمليها لنفسك، ومتستنيش حد.',
-    'الوقت اللي بتاخديه لنفسك مش مسروق من حد.',
-    'متخليش يوم وحش ياخد منك الأسبوع.',
-    'إنتي بتعملي أكتر مما بتقولي، وأكتر مما حد شايف.',
-    'لو حسّيتي إنك خلاص، ارجعي بعد شوية، مش لازم دلوقتي.',
-    'اللي يحبك يقولك، ومتستنيش إشارات.',
-    'الحاجات الصغيرة اللي بتعمليها هي اللي مالية الدنيا.',
-    'أنا عارفة إنك شايلة كتير، ومش لازم تشيلي أكتر من طاقتك.',
-    'النهاردة مش مطلوب منك غير إنك تعدّي.',
-    'لو محتاجة تبكي، ابكي، وأنا مش هسألك ليه.',
-    'متقوليش "أنا كويسة" وإنتي مش كويسة.',
-    'إنتي أقوى مما بتفتكري، بس ده مش معناه إنك تشتغلي أضعاف.',
-    'خدي نص ساعة لنفسك، الدنيا مش هتقلب.',
-    'ربنا يهوّن عليكي، ويبعتلك يوم أهدى.'
-  ];
-
   var lineIdx = 0;
   fetch('lines365.json?v=9').then(function (r) { return r.json(); }).then(function (j) {
     if (Array.isArray(j) && j.length > 20) { LINES = j; lineIdx = (window.__forceLine !== undefined ? window.__forceLine : dayOfYear()) % j.length; showLine(); }
@@ -2218,22 +1975,14 @@ function bootBahga() {
     return Math.floor((now - start) / 86400000);
   }
   var lineMode = store.d.mode || 'lines';
-  var SETS = { lines: null, proverbs: PROVERBS, kind: KIND };
-  var SET_ORDER = ['lines', 'proverbs', 'kind'];
-  var SET_NEXT = { lines: 'أمثال', proverbs: 'جمل', kind: 'سطور' };
-  var SET_NEXT_LABEL = { lines: 'مثل تاني', proverbs: 'جملة تانية', kind: 'سطر تاني' };
-  function activeList() {
-    if (lineMode === 'proverbs') return PROVERBS;
-    if (lineMode === 'kind') return KIND;
-    return LINES;
-  }
+  function activeList() { return lineMode === 'proverbs' ? PROVERBS : LINES; }
   function showLine() {
     var el = $('#line'), L = activeList();
     if (!L || !L.length) return;
     el.textContent = L[lineIdx % L.length];
     var nb = $('#nextLine'), mb = $('#modeBtn');
-    if (nb) nb.textContent = SET_NEXT_LABEL[lineMode] || 'سطر تاني';
-    if (mb) mb.textContent = SET_NEXT[lineMode] || 'أمثال';
+    if (nb) nb.textContent = lineMode === 'proverbs' ? 'مثل تاني' : 'سطر تاني';
+    if (mb) mb.textContent = lineMode === 'proverbs' ? 'سطور' : 'أمثال';
   }
   $('#nextLine').addEventListener('click', function () {
     var L = activeList();
@@ -2241,38 +1990,12 @@ function bootBahga() {
     store.d.lineIdx = lineIdx; store.save(); showLine();
   });
   $('#modeBtn').addEventListener('click', function () {
-    var cur = SET_ORDER.indexOf(lineMode);
-    lineMode = SET_ORDER[(cur + 1) % SET_ORDER.length];
+    lineMode = lineMode === 'proverbs' ? 'lines' : 'proverbs';
     store.d.mode = lineMode; lineIdx = 0; store.save(); showLine();
   });
 
-  /* ---------------------------------------------------------------- bees */
-  var bees = [];
-  (function () {
-    var tex = (function () {
-      var g = cv(32), x = g.x;
-      x.fillStyle = 'rgba(0,0,0,0)'; x.fillRect(0, 0, 32, 32);
-      x.fillStyle = '#3a3128'; x.beginPath(); x.ellipse(16, 16, 6, 9, 0, 0, TAU); x.fill();
-      x.fillStyle = '#d9b45a'; x.fillRect(11, 12, 10, 3); x.fillRect(11, 18, 10, 3);
-      var t = new THREE.CanvasTexture(g.c);
-      t.colorSpace = THREE.SRGBColorSpace;
-      return t;
-    })();
-    for (var i = 0; i < 14; i++) {
-      var m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-      m.scale.set(0.075, 0.075, 1);
-      var bx = PLOT_POS[i % PLOT_POS.length][0] + rnd(-1.6, 1.6);
-      var bz = PLOT_POS[i % PLOT_POS.length][1] + rnd(-1.6, 1.6);
-      m.position.set(bx, surface(bx, bz) + rnd(0.35, 0.8), bz);
-      m.userData = { cx: bx, cz: bz, r: rnd(0.4, 1.3), sp: rnd(0.5, 1.2), ph: rnd(0, TAU), y: m.position.y };
-      scene.add(m);
-      bees.push(m);
-    }
-  })();
-
   /* ---------------------------------------------------------------- audio */
   var actx = null, musicGain = null, ambEls = {}, ambTarget = 'breeze', audioOn = true, musicTimer = null;
-  var digEl = null, birdsEl = null, stepEl = null, stepClock = 0;
   var CHORDS = [
     [261.63, 329.63, 392.00, 493.88],
     [220.00, 261.63, 329.63, 392.00],
@@ -2294,24 +2017,6 @@ function bootBahga() {
   }
 
   function startAudio() {
-    if (!digEl) {
-      digEl = new Audio('audio/dig.mp3');
-      digEl.preload = 'auto';
-      digEl.volume = 0.9;
-    }
-    if (!stepEl) {
-      stepEl = new Audio('audio/step.mp3');
-      stepEl.preload = 'auto';
-      stepEl.volume = 0.34;
-    }
-    if (!birdsEl) {
-      birdsEl = new Audio('audio/birds.mp3');
-      birdsEl.loop = true;
-      birdsEl.preload = 'auto';
-      birdsEl.volume = 0;
-      try { birdsEl.play(); } catch (e) {}
-      birdsEl.volume = audioOn ? 0.20 : 0;
-    }
     if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
@@ -2393,7 +2098,6 @@ function bootBahga() {
     this.classList.toggle('off', !audioOn);
     this.querySelector('.cut').style.display = audioOn ? 'none' : '';
     if (musicGain && actx) musicGain.gain.linearRampToValueAtTime(audioOn ? 0.9 : 0.0, actx.currentTime + 0.6);
-    if (birdsEl) birdsEl.volume = audioOn ? 0.20 : 0;
     setAmbience();
   });
 
@@ -2413,18 +2117,7 @@ function bootBahga() {
     lastT = now;
     uTime.value += dt;
 
-    frameN = (frameN || 0) + 1;
-    if (frameN % 6 === 1) renderer.shadowMap.needsUpdate = true;
     move(dt);
-    if (stepEl && audioOn && view.moving > 0.25) {
-      stepClock += dt * (1.35 + view.moving * 0.9);
-      if (stepClock >= 1) {
-        stepClock = 0;
-        try { stepEl.currentTime = 0; stepEl.play(); } catch (e) {}
-      }
-    } else {
-      stepClock = 0.72;
-    }
 
     var gy = surface(view.x, view.z);
     camera.position.set(view.x, gy + EYE + view.bob, view.z);
@@ -2450,11 +2143,6 @@ function bootBahga() {
     }
     fp.needsUpdate = true;
 
-    if (bees) for (var bz2 = 0; bz2 < bees.length; bz2++) {
-      var bu = bees[bz2].userData;
-      var ba2 = uTime.value * bu.sp + bu.ph;
-      bees[bz2].position.set(bu.cx + Math.cos(ba2) * bu.r, bu.y + Math.sin(ba2 * 2.3) * 0.12, bu.cz + Math.sin(ba2) * bu.r);
-    }
     for (var b = 0; b < butterflies.length; b++) {
       var u = butterflies[b].userData;
       u.a += dt * u.sp * 0.5;
