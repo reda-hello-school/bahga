@@ -1937,8 +1937,8 @@ function bootBahga() {
     var arr = savedLines(), found = -1;
     for (var i = 0; i < arr.length; i++) if (arr[i].t === txt) found = i;
     var btn = $('#saveLine');
-    if (found >= 0) { btn.textContent = 'محفوظ ✓'; }
-    else { arr.push({ t: txt, i: lineIdx, at: Date.now() }); store.save(); btn.textContent = 'اتحفظ ✓'; }
+    if (found >= 0) { btn.textContent = 'محفوظ ✓'; playSfx('save', 0.34); }
+    else { arr.push({ t: txt, i: lineIdx, at: Date.now() }); store.save(); btn.textContent = 'اتحفظ ✓'; playSfx('save', 0.42); }
     setTimeout(function () { btn.textContent = 'احفظي السطر'; }, 1700);
   });
 
@@ -1946,6 +1946,7 @@ function bootBahga() {
   function closeSeeds() { seedSheet.classList.remove('on'); document.body.classList.remove('seeds'); }
   $('#closeSeeds').addEventListener('click', closeSeeds);
   $('#bag').addEventListener('click', function () {
+    playSfx('bag', 0.5);
     if (seedSheet.classList.contains('on')) closeSeeds(); else openSeeds();
   });
 
@@ -1960,6 +1961,7 @@ function bootBahga() {
 
   function pickSeed(seed) {
     selectedSeed = seed;
+    playSfx('pick', 0.45);
     var target = null;
     if (activePlot) {
       var r = store.d.plots[activePlot.id];
@@ -1973,6 +1975,7 @@ function bootBahga() {
     }
     if (!target) { updateSeedNote(); $('#seedNote').textContent = 'مفيش أرض محفورة. اقفلي الشنطة، روحي لأرض فاضية واضغطي "احفري".'; return; }
     var rec2 = plotRecord(target.id);
+    playSfx('plant', 0.55);
     rec2.seed = seed.id;
     rec2.plantedAt = Date.now();
     rec2.lastTick = Date.now();
@@ -2041,6 +2044,7 @@ function bootBahga() {
     } else if (act === 'plant') {
       openSeeds();
     } else if (act === 'water') {
+      playSfx('water', 0.55);
       rec.wateredAt = Date.now();
       rec.lastTick = Date.now();
       store.save();
@@ -2648,6 +2652,15 @@ function bootBahga() {
   /* ---------------------------------------------------------------- audio */
   var actx = null, musicGain = null, ambEls = {}, ambTarget = 'breeze', audioOn = true, musicTimer = null;
   var digEl = null, birdsEl = null, birdsDay = null, birdsNight = null, stepEl = null, stepClock = 0;
+  var sfxEls = {};
+  function playSfx(name, vol) {
+    if (!audioOn) return;
+    var a = sfxEls[name];
+    if (!a) {
+      try { a = new Audio('audio/sfx-' + name + '.mp3'); a.preload = 'auto'; sfxEls[name] = a; } catch (e) { return; }
+    }
+    try { a.pause(); a.currentTime = 0; a.volume = vol || 0.5; a.play(); } catch (e) {}
+  }
   var CHORDS = [
     [261.63, 329.63, 392.00, 493.88],
     [220.00, 261.63, 329.63, 392.00],
