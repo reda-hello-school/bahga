@@ -974,17 +974,34 @@ function bootBahga() {
     var postMat = new THREE.MeshLambertMaterial({ color: 0x4a4a52 });
     var glassMat = new THREE.MeshLambertMaterial({ color: 0xfff0c0, emissive: 0xffcf7a, emissiveIntensity: 0.0 });
     var spots = [];
-    var SIDES = [1.65, -1.65];
+    var SIDES = [1.05, -1.05];
     var NPOST = 6;
+    function clearOfTrees(px, pz) {
+      for (var ti = 0; ti < trees.length; ti++) {
+        var tr = trees[ti];
+        if (Math.hypot(px - tr.x, pz - tr.z) < (tr.r * 2.6 + 1.5)) return false;
+      }
+      return true;
+    }
     for (var pi = 0; pi < NPOST; pi++) {
-      var tt = 0.06 + (pi / (NPOST - 1)) * 0.88;
-      var pc = pathCurve.getPoint(tt);
-      var pt = pathCurve.getTangent(tt);
-      var nx = -pt.z, nz = pt.x;
-      var nl = Math.hypot(nx, nz) || 1;
+      var base = 0.07 + (pi / (NPOST - 1)) * 0.86;
       for (var si = 0; si < 2; si++) {
         var off = SIDES[si];
-        spots.push([pc.x + (nx / nl) * off, pc.z + (nz / nl) * off, Math.atan2(-nx / nl, -nz / nl)]);
+        var placed = false;
+        for (var tryi = 0; tryi < 14 && !placed; tryi++) {
+          var dir = (tryi % 2 === 0) ? 1 : -1;
+          var tt = base + dir * Math.ceil(tryi / 2) * 0.016;
+          if (tt < 0.03 || tt > 0.97) continue;
+          var pc = pathCurve.getPoint(tt);
+          var pt = pathCurve.getTangent(tt);
+          var nx = -pt.z, nz = pt.x;
+          var nl = Math.hypot(nx, nz) || 1;
+          var px = pc.x + (nx / nl) * off, pz = pc.z + (nz / nl) * off;
+          if (!clearOfTrees(px, pz)) continue;
+          if (pondDepth(px, pz) > 0.02) continue;
+          spots.push([px, pz, Math.atan2(-nx / nl, -nz / nl)]);
+          placed = true;
+        }
       }
     }
     for (var i = 0; i < spots.length; i++) {
