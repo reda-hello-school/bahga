@@ -2844,7 +2844,7 @@ function bootBahga() {
     }, 900);
   };
   var enterBtn = $('#enter');
-  if (enterBtn) { enterBtn.disabled = false; enterBtn.removeAttribute('aria-disabled'); }
+  if (enterBtn && window.__texDone) { enterBtn.disabled = false; enterBtn.removeAttribute('aria-disabled'); }
 
   /* test hook: ?go skips the intro gate */
   if (location.search.indexOf('go') >= 0) {
@@ -2933,6 +2933,34 @@ function bootBahga() {
 
 /* let the entry gate paint before the heavy WebGL build blocks the main thread */
 function setNote(t) { var n = document.getElementById('loadnote'); if (n) n.textContent = t; }
+/* hold the entry gate until every image texture is decoded, not just until the
+   first frame is drawn: an untextured garden reads as broken, not as loading */
+function hookLoadManager() {
+  if (typeof THREE === 'undefined' || !THREE.DefaultLoadingManager) return;
+  var M = THREE.DefaultLoadingManager;
+  var t0 = performance.now(), done = false;
+  var AD = ['\u0660','\u0661','\u0662','\u0663','\u0664','\u0665','\u0666','\u0667','\u0668','\u0669'];
+  function ard(n) { return String(n).replace(/[0-9]/g, function (d) { return AD[+d]; }); }
+  M.onProgress = function (url, loaded, total) {
+    if (done) return;
+    var pc = total ? Math.round(loaded * 100 / total) : 0;
+    setNote('بنجهّز الحديقة… ' + ard(pc) + '\u066a');
+  };
+  M.onLoad = function () {
+    if (done) return;
+    done = true;
+    window.__texDone = true;
+    window.__texMs = Math.round(performance.now() - t0);
+    /* two frames after the last texture lands, so the first thing she sees is textured */
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      setNote('');
+      var eb = document.getElementById('enter');
+      if (eb) { eb.disabled = false; eb.removeAttribute('aria-disabled'); }
+      window.__texReady = true;
+    }); });
+  };
+  M.onError = function () { /* a missing texture must not trap her behind the gate */ };
+}
 function startEngine() {
   setNote('بنجهّز الحديقة… ٢٠٪');
   var eb = document.getElementById('enter');
@@ -2954,6 +2982,7 @@ function startEngine() {
   sc.src = 'three.min.js?v=20';
   sc.onload = function () {
     setNote('بنجهّز الحديقة… ٦٥٪');
+    try { hookLoadManager(); } catch (e) { }
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
         try { bootBahga(); } catch (e) {
