@@ -409,17 +409,17 @@
   /* ---------------------------------------------------------------- grass blades */
   (function () {
     var pos = [], nor = [], col = [], uvs = [], stiff = [];
-    var tufts = 7600;
+    var tufts = 9200;
     var cBase = new THREE.Color('#6a8c47'), cTip = new THREE.Color('#bcd48c');
     for (var t = 0; t < tufts; t++) {
-      var ang = rnd(0, TAU), rad = Math.sqrt(Math.random()) * 14.5;
+      var ang = rnd(0, TAU), rad = Math.sqrt(Math.random()) * 13.5;
       var bx = Math.cos(ang) * rad, bz = Math.sin(ang) * rad;
       if (pondDepth(bx, bz) > 0.12) continue;
       var blades = rndi(4, 6);
       for (var b = 0; b < blades; b++) {
         var ox = bx + rnd(-0.22, 0.22), oz = bz + rnd(-0.22, 0.22);
         var gy = surface(ox, oz);
-        var h = rnd(0.06, 0.15), w = rnd(0.017, 0.030);
+        var h = rnd(0.07, 0.19), w = rnd(0.018, 0.032);
         var la = rnd(0, TAU), lean = rnd(0.05, 0.28);
         var tint = rnd(0.82, 1.18);
         var segs = 3;
@@ -1027,7 +1027,7 @@
   /* ---------------------------------------------------------------- daily lines */
   var LINES = ['كل يوم بيبدأ من أول وجديد، مهما كان امبارح.', 'خدي نفس عميق، الدنيا واسعة.'];
   var lineIdx = 0;
-  fetch('lines365.json?v=6').then(function (r) { return r.json(); }).then(function (j) {
+  fetch('lines365.json?v=7').then(function (r) { return r.json(); }).then(function (j) {
     if (Array.isArray(j) && j.length > 20) { LINES = j; lineIdx = (window.__forceLine !== undefined ? window.__forceLine : dayOfYear()) % j.length; showLine(); }
   }).catch(function () { });
   function dayOfYear() {
