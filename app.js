@@ -2058,7 +2058,7 @@ function bootBahga() {
     var el = document.getElementById('digTool');
     /* the sound must not depend on the gate having initialised audio */
     if (!digEl) { try { digEl = new Audio('audio/dig.mp3'); digEl.preload = 'auto'; digEl.volume = 0.9; } catch (e) {} }
-    if (digEl) { try { digEl.currentTime = 0; digEl.play(); } catch (e) {} }
+    if (digEl && audioOn) { try { digEl.currentTime = 0; digEl.play(); } catch (e) {} }
     spawnDirt(p);
     if (el) {
       el.classList.add('on');
@@ -2791,14 +2791,22 @@ function bootBahga() {
     frameN = (frameN || 0) + 1;
     if (frameN % 6 === 1) renderer.shadowMap.needsUpdate = true;
     move(dt);
-    if (stepEl && audioOn && view.moving > 0.25) {
-      stepClock += dt * (1.35 + view.moving * 0.9);
+    if (stepEl && audioOn && view.moving > 0.02) {
+      /* one footfall per play; cadence follows speed, with a floor so a slow
+         walk still gets soft steps instead of silence */
+      stepClock += dt * (1.05 + view.moving * 0.85);
       if (stepClock >= 1) {
         stepClock = 0;
-        try { stepEl.currentTime = 0; stepEl.play(); } catch (e) {}
+        try {
+          stepEl.pause();
+          stepEl.currentTime = 0;
+          stepEl.playbackRate = 0.90 + Math.random() * 0.20;
+          stepEl.volume = 0.20 + Math.random() * 0.12;
+          stepEl.play();
+        } catch (e) {}
       }
-    } else {
-      stepClock = 0.72;
+    } else if (view.moving <= 0.02) {
+      stepClock = 0.85;
     }
 
     var gy = surface(view.x, view.z);
