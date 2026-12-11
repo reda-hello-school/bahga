@@ -891,13 +891,17 @@ function bootBahga() {
   Object.keys(FLOWER).forEach(function (k) { FLOWER[k].colorSpace = THREE.SRGBColorSpace; FLOWER[k].anisotropy = 4; });
   (function () {
     var sets = { daisy: [], blossom: [] };
-    var beds = [[4.6, 2.2], [-6.4, 4.4], [1.4, -6.2], [8.4, -1.4], [-9.2, -8.6], [-1.2, 6.6], [6.2, 8.6]];
+    var beds = [];
+    for (var pb = 0; pb < PLOT_POS.length; pb++) beds.push(PLOT_POS[pb]);
+    var borderRows = [[4.4, 12.6], [4.4, 4.2], [8.0, 12.6], [8.0, 4.2], [-3.6, 4.0], [-8.6, -4.0]];
     var cols = ['#ffffff', '#fff0f6', '#ffe3ee', '#fffbe0', '#f2e8ff', '#ffe9d6'];
     for (var b = 0; b < beds.length; b++) {
       var bc = beds[b];
-      for (var i = 0; i < 62; i++) {
-        var x = bc[0] + rnd(-1.9, 1.9), z = bc[1] + rnd(-1.9, 1.9);
-        if (pondDepth(x, z) > 0.05) continue;
+      for (var i = 0; i < 24; i++) {
+        var ba = (i / 24) * TAU + rnd(-0.08, 0.08);
+        var br = rnd(0.55, 0.95);
+        var x = bc[0] + Math.cos(ba) * br, z = bc[1] + Math.sin(ba) * br;
+        if (pondDepth(x, z) > 0.05 || pathDist(x, z) < 1.1) continue;
         var y = surface(x, z);
         var hh = rnd(0.16, 0.34);
         var kind = Math.random() < 0.62 ? 'daisy' : 'blossom';
