@@ -1863,7 +1863,7 @@ function bootBahga() {
     for (var i = 0; i < clouds.length; i++) clouds[i].material.opacity = clamp(s.dayUp * 0.62 + 0.04, 0, 1);
     for (var k = 0; k < lanterns.length; k++) {
       var nightF = 1 - s.dayUp;
-      lanterns[k].glass.material.emissiveIntensity = nightF * 1.5;
+      if (lanterns[k].glass && lanterns[k].glass.material) lanterns[k].glass.material.emissiveIntensity = nightF * 1.5;
       lanterns[k].light.intensity = nightF * 1.35;
     }
     fireflies.pts.material.opacity = clamp((1 - s.dayUp) * 0.95, 0, 1);
