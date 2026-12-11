@@ -1079,8 +1079,8 @@ function bootBahga() {
   }
   var FLOWERMATS = [];
   var FLOWER = {
-    daisy: featherTex('tex/flower-daisy.png', 9, 0.1),
-    blossom: featherTex('tex/flower-blossom.png', 9, 0.1)
+    daisy: featherTex('tex/flower-daisy.png', 5, 0.1),
+    blossom: featherTex('tex/flower-blossom.png', 5, 0.1)
   };
   Object.keys(FLOWER).forEach(function (k) { FLOWER[k].colorSpace = THREE.SRGBColorSpace; FLOWER[k].anisotropy = 4; });
   (function () {
@@ -1110,7 +1110,7 @@ function bootBahga() {
         var kind = Math.random() < 0.62 ? 'daisy' : 'blossom';
         var geos = sets[kind];
         var tint = new THREE.Color(pick(cols));
-        var s = rnd(0.13, 0.22);
+        var s = rnd(0.10, 0.17);
         var st = new THREE.PlaneGeometry(0.018, hh);
         st.translate(0, hh / 2, 0);
         geos.push(setColor(bake(st, M4(x, y, z, 0, rnd(0, TAU), 0)), new THREE.Color('#6d8c4e')));
