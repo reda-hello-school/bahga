@@ -344,17 +344,23 @@ function bootBahga() {
   var dappleU = { tex: { value: null }, mask: { value: null }, up: { value: 0 } };
   (function () {
     var g = cv(512), x = g.x;
-    x.fillStyle = '#ffffff'; x.fillRect(0, 0, 512, 512);
-    for (var c = 0; c < 90; c++) {
-      var cx = rnd(0, 512), cy = rnd(0, 512), cr = rnd(14, 40);
-      for (var k = 0; k < 16; k++) {
-        var px = cx + rnd(-cr, cr), py = cy + rnd(-cr, cr), r = rnd(3, 11);
+    /* shade under the canopy, with bright holes where the sun comes through */
+    x.fillStyle = '#8e8e8e'; x.fillRect(0, 0, 512, 512);
+    for (var c = 0; c < 46; c++) {
+      var cx = rnd(0, 512), cy = rnd(0, 512), cr = rnd(16, 46);
+      for (var k = 0; k < 15; k++) {
+        var px = cx + rnd(-cr, cr), py = cy + rnd(-cr, cr), r = rnd(5, 17);
         var grd = x.createRadialGradient(px, py, 0, px, py, r);
-        grd.addColorStop(0, 'rgba(26,36,22,' + rnd(0.55, 0.88).toFixed(2) + ')');
-        grd.addColorStop(0.65, 'rgba(26,36,22,' + rnd(0.18, 0.45).toFixed(2) + ')');
-        grd.addColorStop(1, 'rgba(26,36,22,0)');
+        grd.addColorStop(0, 'rgba(255,255,255,0.95)');
+        grd.addColorStop(0.62, 'rgba(255,255,255,0.80)');
+        grd.addColorStop(1, 'rgba(255,255,255,0)');
         x.fillStyle = grd; x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill();
       }
+    }
+    for (var c2 = 0; c2 < 60; c2++) {
+      var dx = rnd(0, 512), dy = rnd(0, 512), dr = rnd(4, 12);
+      x.fillStyle = 'rgba(60,70,55,0.35)';
+      x.beginPath(); x.arc(dx, dy, dr, 0, TAU); x.fill();
     }
     var t = new THREE.CanvasTexture(g.c);
     t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
