@@ -525,8 +525,23 @@ function bootBahga() {
       t.anisotropy = 4;
       return t;
     }
-    var mDay = new THREE.MeshBasicMaterial({ map: mk('tex/bg-day.jpg', 2), side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false, fog: false });
-    var mNight = new THREE.MeshBasicMaterial({ map: mk('tex/bg-night.jpg', 2), side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    /* the photo's own foreground borders sit right at the waterline, where they read as
+       scraps lying on the surface; fade the bottom of the photo into the sky so the
+       horizon dissolves into distance instead of ending on a hard flower line */
+    var fade = (function () {
+      var c = document.createElement('canvas'); c.width = 4; c.height = 256;
+      var x = c.getContext('2d');
+      var g = x.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0.00, '#ffffff');
+      g.addColorStop(0.38, '#ffffff');
+      g.addColorStop(0.47, '#b4b4b4');
+      g.addColorStop(0.56, '#000000');
+      g.addColorStop(1.00, '#000000');
+      x.fillStyle = g; x.fillRect(0, 0, 4, 256);
+      return new THREE.CanvasTexture(c);
+    })();
+    var mDay = new THREE.MeshBasicMaterial({ map: mk('tex/bg-day.jpg', 2), alphaMap: fade, side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false, fog: false });
+    var mNight = new THREE.MeshBasicMaterial({ map: mk('tex/bg-night.jpg', 2), alphaMap: fade, side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false });
     var d1 = new THREE.Mesh(geo, mDay);
     d1.position.y = 6.5; d1.renderOrder = -6; d1.frustumCulled = false;
     scene.add(d1);
@@ -1311,15 +1326,53 @@ function bootBahga() {
     w.rotation.x = -Math.PI / 2;
     w.position.set(POND.x, WATER_Y, POND.z);
     scene.add(w);
-    // lily pads
-    var pads = [];
-    for (var i = 0; i < 9; i++) {
-      var a = rnd(0, TAU), r = Math.sqrt(Math.random()) * (POND.r - 0.8);
-      var g = new THREE.CircleGeometry(rnd(0.16, 0.32), 12);
-      pads.push(setColor(bake(g, M4(POND.x + Math.cos(a) * r, WATER_Y + 0.012, POND.z + Math.sin(a) * r, -Math.PI / 2, 0, rnd(0, TAU))), new THREE.Color('#3f6b39')));
+    /* lily pads: a handful, clumped near the shore, feathered rim with a pad notch,
+       each sitting in its own soft shadow in the water instead of on top of it */
+    var padTex = (function () {
+      var s = 128, g = cv(s), x = g.x;
+      x.clearRect(0, 0, s, s);
+      var c = s / 2, R = s * 0.47, i;
+      for (i = 0; i < 1100; i++) {
+        var a = rnd(0, TAU), rr = Math.sqrt(Math.random()) * R;
+        x.fillStyle = pick(['#3f6b39', '#4b7a40', '#356030', '#5a8449', '#2f5629']);
+        x.globalAlpha = 0.30;
+        x.beginPath(); x.arc(c + Math.cos(a) * rr, c + Math.sin(a) * rr, rnd(2, 7), 0, TAU); x.fill();
+      }
+      x.globalAlpha = 1;
+      var mk2 = document.createElement('canvas'); mk2.width = mk2.height = s;
+      var mx = mk2.getContext('2d');
+      var grd = mx.createRadialGradient(c, c, R * 0.60, c, c, R);
+      grd.addColorStop(0, 'rgba(0,0,0,1)');
+      grd.addColorStop(0.70, 'rgba(0,0,0,0.93)');
+      grd.addColorStop(1, 'rgba(0,0,0,0)');
+      mx.fillStyle = grd; mx.beginPath(); mx.arc(c, c, R, 0, TAU); mx.fill();
+      mx.globalCompositeOperation = 'destination-out';
+      mx.beginPath(); mx.moveTo(c, c); mx.arc(c, c, R * 1.05, -0.19, 0.19); mx.closePath(); mx.fill();
+      x.globalCompositeOperation = 'destination-in';
+      x.drawImage(mk2, 0, 0);
+      x.globalCompositeOperation = 'source-over';
+      return tex(g.c, 0);
+    })();
+    var pads = [], padSh = [];
+    var CLUMP = [[1.02, 2.66], [1.92, 2.24]];
+    for (var ci = 0; ci < CLUMP.length; ci++) {
+      var ca = CLUMP[ci][0], cd = CLUMP[ci][1];
+      var ccx = POND.x + Math.cos(ca) * cd, ccz = POND.z + Math.sin(ca) * cd;
+      var np = ci === 0 ? 3 : 2;
+      for (var pj = 0; pj < np; pj++) {
+        var a2 = rnd(0, TAU), r2 = Math.sqrt(Math.random()) * 0.44;
+        var px = ccx + Math.cos(a2) * r2, pz = ccz + Math.sin(a2) * r2;
+        var rad = rnd(0.19, 0.31);
+        pads.push(bake(new THREE.PlaneGeometry(rad * 2, rad * 2), M4(px, WATER_Y + 0.010, pz, -Math.PI / 2, 0, rnd(0, TAU))));
+        padSh.push(bake(new THREE.PlaneGeometry(rad * 2.9, rad * 2.9), M4(px + 0.035, WATER_Y + 0.003, pz + 0.035, -Math.PI / 2, 0, 0)));
+      }
     }
-    var pm = new THREE.Mesh(mergeAll(pads), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    var pm = new THREE.Mesh(mergeAll(pads), new THREE.MeshLambertMaterial({ map: padTex, transparent: true, alphaTest: 0.22, side: THREE.DoubleSide, color: 0xffffff }));
+    pm.frustumCulled = false;
     scene.add(pm);
+    var psh = new THREE.Mesh(mergeAll(padSh), new THREE.MeshBasicMaterial({ map: softDiscTex(0.5), transparent: true, depthWrite: false, color: 0x08161a, opacity: 0.40 }));
+    psh.renderOrder = 2; psh.frustumCulled = false;
+    scene.add(psh);
     // rim stones
     var stones = [];
     for (var k = 0; k < 34; k++) {
@@ -1553,16 +1606,29 @@ function bootBahga() {
   (function buildPlots() {
     var soilT = soilTex();
     var soilMap = PHOTO.soil2 || PHOTO.soil || soilT;
-    var matEmpty = new THREE.MeshLambertMaterial({ map: soilMap, color: 0xffffff, bumpMap: soilMap, bumpScale: 0.05 });
-    var matDug = new THREE.MeshLambertMaterial({ map: soilMap, color: 0xd8cbb8, bumpMap: soilMap, bumpScale: 0.05 });
+    var dugMap = PHOTO.soil || soilMap;
+    var matEmpty = new THREE.MeshLambertMaterial({ map: soilMap, color: 0xf4ece0, bumpMap: soilMap, bumpScale: 0.34, vertexColors: true });
+    var matDug = new THREE.MeshLambertMaterial({ map: dugMap, color: 0xc9b49a, bumpMap: dugMap, bumpScale: 0.44, vertexColors: true });
     for (var i = 0; i < PLOTS.length; i++) {
       var x = PLOTS[i][0], z = PLOTS[i][1], y = surface(x, z);
-      var g = new THREE.PlaneGeometry(1.24, 1.24, 4, 4);
+      var g = new THREE.PlaneGeometry(1.24, 1.24, 9, 9);
       var pos = g.attributes.position;
-      for (var v = 0; v < pos.count; v++) pos.setZ(v, rnd(-0.015, 0.015));
+      for (var v = 0; v < pos.count; v++) {
+        var ex = Math.abs(pos.getX(v) / 0.62), ez = Math.abs(pos.getY(v) / 0.62);
+        var edge = Math.min(1, Math.max(ex, ez));
+        pos.setZ(v, rnd(-0.026, 0.030) * (1 - edge * 0.75) + 0.014 * (1 - edge * edge));
+      }
+      g.computeVertexNormals();
+      var sc = new Float32Array(pos.count * 3);
+      for (var v2 = 0; v2 < pos.count; v2++) {
+        var ex2 = Math.min(1, Math.abs(pos.getX(v2) / 0.62)), ez2 = Math.min(1, Math.abs(pos.getY(v2) / 0.62));
+        var k = 0.56 + 0.44 * Math.cos(Math.max(ex2, ez2) * Math.PI * 0.5);
+        sc[v2 * 3] = k; sc[v2 * 3 + 1] = k; sc[v2 * 3 + 2] = k;
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(sc, 3));
       g.rotateX(-Math.PI / 2);
       var m = new THREE.Mesh(g, matEmpty);
-      m.position.set(x, y + 0.035, z);
+      m.position.set(x, y + 0.045, z);
       m.rotation.y = rnd(0, 0.6);
       m.receiveShadow = true;
       scene.add(m);
