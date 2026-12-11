@@ -1,5 +1,5 @@
 /* بهجة — حديقة تمشي فيها. 3D garden, first person, phone portrait. */
-(function () {
+function bootBahga() {
   'use strict';
   var $ = function (s) { return document.querySelector(s); };
   var errBox = $('#err');
@@ -1728,4 +1728,7 @@
     }, 2500);
   }
   requestAnimationFrame(frame);
-})();
+}
+
+/* let the entry gate paint before the heavy WebGL build blocks the main thread */
+requestAnimationFrame(function () { requestAnimationFrame(bootBahga); });

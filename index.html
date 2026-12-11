@@ -9,6 +9,14 @@
 <meta name="apple-mobile-web-app-title" content="بهجة">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>بهجة</title>
+<script>
+(function(){try{var d=new Date(),h=d.getHours()+d.getMinutes()/60,n=(h<6.2||h>17.2);
+if(n)document.documentElement.className+=' night-pre';
+document.addEventListener('DOMContentLoaded',function(){if(n)document.body.classList.add('night');
+var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',n?'#0e1522':'#cfe4ee');});}catch(e){}})();
+</script>
+<style>html.night-pre body{--ink:#eaf1fb}</style>
+
 <style>
   :root{
     --ink:#17222e;
@@ -184,7 +192,7 @@
   <div class="sheetNote" id="seedNote">قربي من أرض فاضية في الحديقة، وبعدين اختاري بذرة.</div>
 </div>
 <div id="err"></div>
-<script defer src="three.min.js?v=11"></script>
-<script defer src="app.js?v=11"></script>
+<script defer src="three.min.js?v=12"></script>
+<script defer src="app.js?v=12"></script>
 </body>
 </html>
