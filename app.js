@@ -29,7 +29,7 @@ function bootBahga() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.02;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -294,12 +294,12 @@ function bootBahga() {
   scene.add(sky);
 
   var fogCol = new THREE.Color('#dfeaea');
-  scene.fog = new THREE.FogExp2(fogCol.getHex(), 0.019);
+  scene.fog = new THREE.FogExp2(0xd9e3e8, 0.012);
 
-  var hemi = new THREE.HemisphereLight(0xbfe0ff, 0x4a5a3a, 1.0);
+  var hemi = new THREE.HemisphereLight(0xbcd6e6, 0x556b39, 0.85);
   scene.add(hemi);
-  var sun = new THREE.DirectionalLight(0xfff2d8, 2.0);
-  sun.position.set(28, 44, 22);
+  var sun = new THREE.DirectionalLight(0xffe9c8, 2.2);
+  sun.position.set(-33, 44, -34);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1536, 1536);
   sun.shadow.camera.near = 1;
@@ -313,7 +313,7 @@ function bootBahga() {
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun);
   scene.add(sun.target);
-  var fill = new THREE.DirectionalLight(0xa9c8ff, 0.35);
+  var fill = new THREE.DirectionalLight(0xbcd0e8, 0.30);
   fill.position.set(-24, 18, -30);
   scene.add(fill);
 
@@ -769,6 +769,7 @@ function bootBahga() {
   }
 
   var treeShadows = [];
+  var contactShadows = [];
 
   function addTree(cx, cz, opts) {
     var baseY = surface(cx, cz);
@@ -887,9 +888,27 @@ function bootBahga() {
       var sd = treeShadows[i];
       var p = new THREE.PlaneGeometry(sd.r * 2, sd.r * 2);
       p.rotateX(-Math.PI / 2);
-      geos.push(bake(p, M4(sd.x, surface(sd.x, sd.z) + 0.025, sd.z)));
+      geos.push(bake(p, M4(sd.x + sd.r * 0.34, surface(sd.x, sd.z) + 0.025, sd.z + sd.r * 0.26)));
     }
     var mesh = new THREE.Mesh(mergeAll(geos), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0.95 }));
+    mesh.renderOrder = 2;
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+  })();
+
+  (function () {
+    if (!contactShadows.length) return;
+    var tex = softDiscTex(0.55);
+    var geos = [];
+    var SX = 0.42, SZ = 0.34;   /* shadows fall to the right and toward the camera, matching the backdrop */
+    for (var i = 0; i < contactShadows.length; i++) {
+      var c = contactShadows[i];
+      var g = new THREE.PlaneGeometry(c.r * 2.6, c.r * 2.1);
+      geos.push(bake(g, M4(c.x + SX * c.r, c.y + 0.035, c.z + SZ * c.r, -Math.PI / 2, 0, 0)));
+    }
+    var mesh = new THREE.Mesh(mergeAll(geos), new THREE.MeshBasicMaterial({
+      map: tex, transparent: true, depthWrite: false, color: 0x1b2415, opacity: 0.5
+    }));
     mesh.renderOrder = 2;
     mesh.frustumCulled = false;
     scene.add(mesh);
@@ -1016,6 +1035,7 @@ function bootBahga() {
       var g = new THREE.DodecahedronGeometry(s, 1);
       var col = new THREE.Color().setHSL(0.09, 0.05, rnd(0.74, 0.94));
       geos.push(setColor(bake(g, M4(x, y + s * 0.22, z, rnd(-0.6, 0.6), rnd(0, TAU), rnd(-0.6, 0.6), rnd(0.85, 1.3), rnd(0.5, 0.8), rnd(0.85, 1.3))), col));
+      contactShadows.push({ x: x, z: z, r: s * 1.9, y: y });
     }
     var mesh = new THREE.Mesh(mergeAll(geos), new THREE.MeshLambertMaterial({ map: PHOTO.stone2 || PHOTO.stone || null, bumpMap: PHOTO.stone2 || PHOTO.stone || null, bumpScale: 0.05, vertexColors: true, flatShading: true }));
     mesh.frustumCulled = false;
@@ -1073,6 +1093,7 @@ function bootBahga() {
       var dg = new THREE.DodecahedronGeometry(s, 1);
       stones.push(setColor(bake(dg, M4(x, surface(x, z) + s * 0.16, z, rnd(-0.35, 0.35), ang + rnd(-0.5, 0.5), rnd(-0.35, 0.35), rnd(0.85, 1.25), rnd(0.55, 0.8), rnd(0.85, 1.25))),
         new THREE.Color().setHSL(0.08, 0.05, rnd(0.76, 0.95))));
+      contactShadows.push({ x: x, z: z, r: s * 1.7, y: surface(x, z) });
     }
     var sm = new THREE.Mesh(mergeAll(stones), new THREE.MeshLambertMaterial({ map: PHOTO.stone2 || PHOTO.stone || null, bumpMap: PHOTO.stone2 || PHOTO.stone || null, bumpScale: 0.05, vertexColors: true, flatShading: true }));
     sm.frustumCulled = false;
@@ -1109,7 +1130,7 @@ function bootBahga() {
     var shTex = softDiscTex(0.5);
     var bs = new THREE.Mesh(new THREE.PlaneGeometry(bW * 0.95, bW * 0.34), new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false, color: 0x141a10, opacity: 0.55 }));
     bs.rotation.x = -Math.PI / 2;
-    bs.position.set(bx, by + 0.03, bz);
+    bs.position.set(bx + 0.35, by + 0.03, bz + 0.28);
     bs.renderOrder = 3;
     scene.add(bs);
 
@@ -1178,6 +1199,7 @@ function bootBahga() {
       glow.position.set(x, y + 1.95, z);
       glow.scale.set(1.25, 1.25, 1.25);
       scene.add(glow);
+      contactShadows.push({ x: x, z: z, r: 0.42, y: y });
       lanterns.push({ light: pl, pool: pool, glow: glow });
     }
   })();
