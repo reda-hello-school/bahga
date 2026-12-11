@@ -1278,9 +1278,10 @@ function bootBahga() {
   addBanana(13.4, -8.2, { h: 2.1 });
   addTree(12.5, -2.0, mix(TYPE_SPREAD, { h: 5.6, species: 'mango', leafScale: 1.0, trunkR: 0.24, fruit: 'mango', fruitN: 10 }));
 
-  /* bushes */
+  /* bushes - photographic leaf cards so shrubs read differently from tree canopies */
+  var bushCardGeos = [];
   (function () {
-    var bush = leafSets.broad;
+    var bush = bushCardGeos;
     for (var i = 0; i < 26; i++) {
       var a = rnd(0, TAU), r = rnd(5, 20);
       var x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -1296,6 +1297,14 @@ function bootBahga() {
         bush.push(setColor(bake(g, M4(x + rnd(-0.5, 0.5), by + rnd(0.25, 0.7), z + rnd(-0.5, 0.5),
           rnd(-0.4, 0.4), rnd(0, TAU), rnd(-0.4, 0.4), s, s, s)), new THREE.Color(bf, bf, bf)));
       }
+    }
+    if (bush.length) {
+      var bct = new THREE.TextureLoader().load(tx('leaf-broad'));
+      bct.colorSpace = THREE.SRGBColorSpace; bct.anisotropy = 4;
+      var bmesh = new THREE.Mesh(mergeAll(bush), new THREE.MeshLambertMaterial({
+        map: bct, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true
+      }));
+      bmesh.frustumCulled = false; bmesh.receiveShadow = true; scene.add(bmesh);
     }
   })();
 
@@ -1465,16 +1474,23 @@ function bootBahga() {
   Object.keys(FLOWER).forEach(function (k) { FLOWER[k].colorSpace = THREE.SRGBColorSpace; FLOWER[k].anisotropy = 4; });
   (function () {
     var sets = { daisy: [], blossom: [] };
-    var leafGeos = [];
+    var leafGeos = { broad: [], narrow: [], flowering: [], green: [] };
     var leafTex = new THREE.TextureLoader().load(tx('leaf-green'));
     leafTex.colorSpace = THREE.SRGBColorSpace;
     leafTex.anisotropy = 4;
+    var CARD = {};
+    ['broad', 'narrow', 'flowering'].forEach(function (k) {
+      var t = new THREE.TextureLoader().load(tx('leaf-' + k));
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      CARD[k] = t;
+    });
     var cols = ['#ffffff', '#fff6fb', '#fdf4ff', '#fffdf2', '#f4f8ff'];
-    function leaves(x, y, z, sc) {
+    function leaves(x, y, z, sc, card) {
+      var bucket = leafGeos[card || 'green'] || leafGeos.green;
       for (var lf = 0; lf < 3; lf++) {
         var lg = new THREE.PlaneGeometry(sc * rnd(0.9, 1.5), sc * rnd(0.5, 0.9));
-        var lc = new THREE.Color('#8aa863').lerp(new THREE.Color('#c2d69a'), RNG() * 0.5);
-        leafGeos.push(setColor(bake(lg, M4(x + rnd(-0.04, 0.04), y + sc * 0.22, z + rnd(-0.04, 0.04), -0.95, rnd(0, TAU), 0)), lc));
+        var lc = new THREE.Color(1, 1, 1);
+        bucket.push(setColor(bake(lg, M4(x + rnd(-0.04, 0.04), y + sc * 0.22, z + rnd(-0.04, 0.04), -0.95, rnd(0, TAU), 0)), lc));
       }
     }
     /* bed flowers: a leaf base at the soil line so they are planted, not lollipops */
@@ -1494,7 +1510,7 @@ function bootBahga() {
         var st = new THREE.PlaneGeometry(0.018, hh);
         st.translate(0, hh / 2, 0);
         geos.push(setColor(bake(st, M4(x, y, z, 0, rnd(0, TAU), 0)), new THREE.Color('#6d8c4e')));
-        leaves(x, y, z, s);
+        leaves(x, y, z, s, kind === 'daisy' ? 'broad' : 'flowering');
         for (var k = 0; k < 2; k++) {
           var f = new THREE.PlaneGeometry(s, s);
           geos.push(setColor(bake(f, M4(x, y + hh, z, rnd(-0.3, 0.3), k * Math.PI / 2 + rnd(-0.35, 0.35), 0)), tint));
@@ -1522,7 +1538,7 @@ function bootBahga() {
         var fst = new THREE.PlaneGeometry(0.016, fhh);
         fst.translate(0, fhh / 2, 0);
         fgeos.push(setColor(bake(fst, M4(fx, fy, fz, 0, rnd(0, TAU), 0)), new THREE.Color('#6d8c4e')));
-        leaves(fx, fy, fz, fs);
+        leaves(fx, fy, fz, fs, (kind === 'rose' || kind === 'jasmine' || kind === 'cluster') ? 'flowering' : (kind === 'tomato' ? 'narrow' : 'broad'));
         for (var fk = 0; fk < 2; fk++) {
           fgeos.push(setColor(bake(new THREE.PlaneGeometry(fs, fs), M4(fx, fy + fhh, fz, rnd(-0.3, 0.3), fk * Math.PI / 2 + rnd(-0.35, 0.35), 0)), ftint));
         }
@@ -1541,14 +1557,16 @@ function bootBahga() {
       mesh.receiveShadow = true;
       scene.add(mesh);
     });
-    if (leafGeos.length) {
-      var lm = new THREE.Mesh(mergeAll(leafGeos), new THREE.MeshLambertMaterial({
-        map: leafTex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true
+    Object.keys(leafGeos).forEach(function (ck) {
+      if (!leafGeos[ck].length) return;
+      var lm = new THREE.Mesh(mergeAll(leafGeos[ck]), new THREE.MeshLambertMaterial({
+        map: ck === 'green' ? leafTex : CARD[ck],
+        transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true
       }));
       lm.frustumCulled = false;
       lm.receiveShadow = true;
       scene.add(lm);
-    }
+    });
   })();
 
   /* ---------------------------------------------------------------- lawn patches (breaks up the mid-ground band) */
