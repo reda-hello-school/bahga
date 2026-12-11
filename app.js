@@ -1072,6 +1072,9 @@ function bootBahga() {
   function featherTex(src, blurPx, fadeFrom) {
     var t = new THREE.Texture();
     var img = new Image();
+    if (typeof src === 'string' && src.indexOf('tex/') === 0) src = src.replace(/\.(jpg|png)$/i, '.webp');
+    var LM = THREE.DefaultLoadingManager;
+    if (LM) LM.itemStart(src);
     img.onload = function () {
       var cv = document.createElement('canvas');
       cv.width = img.width; cv.height = img.height;
@@ -1088,7 +1091,9 @@ function bootBahga() {
       cx.fillStyle = gg;
       cx.fillRect(0, 0, cv.width, cv.height);
       t.image = cv; t.needsUpdate = true;
+      if (LM) LM.itemEnd(src);
     };
+    img.onerror = function () { if (LM) LM.itemEnd(src); };
     img.src = src;
     return t;
   }
@@ -2938,6 +2943,12 @@ function setNote(t) { var n = document.getElementById('loadnote'); if (n) n.text
 function hookLoadManager() {
   if (typeof THREE === 'undefined' || !THREE.DefaultLoadingManager) return;
   var M = THREE.DefaultLoadingManager;
+  /* every texture ships as webp; the call sites keep their old extension */
+  var _load = THREE.TextureLoader.prototype.load;
+  THREE.TextureLoader.prototype.load = function (url, a, b, c) {
+    if (typeof url === 'string' && url.indexOf('tex/') === 0) url = url.replace(/\.(jpg|png)$/i, '.webp');
+    return _load.call(this, url, a, b, c);
+  };
   var t0 = performance.now(), done = false;
   var AD = ['\u0660','\u0661','\u0662','\u0663','\u0664','\u0665','\u0666','\u0667','\u0668','\u0669'];
   function ard(n) { return String(n).replace(/[0-9]/g, function (d) { return AD[+d]; }); }
