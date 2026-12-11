@@ -736,7 +736,7 @@ function bootBahga() {
         tex.image = cv;
         tex.needsUpdate = true;
       };
-      img.src = 'tex/grassblade.png';
+      img.src = 'tex/grassblade.webp';
     })();
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
@@ -1415,7 +1415,7 @@ function bootBahga() {
     box(0.07, 0.44, 0.44, 0.68, 0.22, 0);
     box(0.06, 0.52, 0.06, -0.68, 0.72, -0.26, -0.16);
     box(0.06, 0.52, 0.06, 0.68, 0.72, -0.26, -0.16);
-    var bTex = new THREE.TextureLoader().load('tex/prop-bench.png');
+    var bTex = new THREE.TextureLoader().load('tex/prop-bench.webp');
     bTex.colorSpace = THREE.SRGBColorSpace;
     bTex.anisotropy = 4;
     var bMat = new THREE.MeshLambertMaterial({ map: bTex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, color: 0xffffff });
@@ -1434,7 +1434,7 @@ function bootBahga() {
 
     var metalMap = PHOTO.metal2 || PHOTO.metal || null;
     var postMat = new THREE.MeshLambertMaterial({ map: metalMap, color: metalMap ? 0xffffff : 0x4a4a52 });
-    var lampTex = new THREE.TextureLoader().load('tex/prop-lamp.png');
+    var lampTex = new THREE.TextureLoader().load('tex/prop-lamp.webp');
     lampTex.colorSpace = THREE.SRGBColorSpace;
     lampTex.anisotropy = 4;
     var lampMat = new THREE.MeshLambertMaterial({ map: lampTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, color: 0xffffff });
