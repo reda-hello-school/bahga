@@ -1354,7 +1354,7 @@ function bootBahga() {
       return tex(g.c, 0);
     })();
     var pads = [], padSh = [];
-    var CLUMP = [[1.02, 2.66], [1.92, 2.24]];
+    var CLUMP = [[3.72, 2.62], [4.55, 2.28]];
     for (var ci = 0; ci < CLUMP.length; ci++) {
       var ca = CLUMP[ci][0], cd = CLUMP[ci][1];
       var ccx = POND.x + Math.cos(ca) * cd, ccz = POND.z + Math.sin(ca) * cd;
@@ -1362,15 +1362,15 @@ function bootBahga() {
       for (var pj = 0; pj < np; pj++) {
         var a2 = rnd(0, TAU), r2 = Math.sqrt(Math.random()) * 0.44;
         var px = ccx + Math.cos(a2) * r2, pz = ccz + Math.sin(a2) * r2;
-        var rad = rnd(0.19, 0.31);
+        var rad = rnd(0.16, 0.26);
         pads.push(bake(new THREE.PlaneGeometry(rad * 2, rad * 2), M4(px, WATER_Y + 0.010, pz, -Math.PI / 2, 0, rnd(0, TAU))));
         padSh.push(bake(new THREE.PlaneGeometry(rad * 2.9, rad * 2.9), M4(px + 0.035, WATER_Y + 0.003, pz + 0.035, -Math.PI / 2, 0, 0)));
       }
     }
-    var pm = new THREE.Mesh(mergeAll(pads), new THREE.MeshLambertMaterial({ map: padTex, transparent: true, alphaTest: 0.22, side: THREE.DoubleSide, color: 0xffffff }));
+    var pm = new THREE.Mesh(mergeAll(pads), new THREE.MeshLambertMaterial({ map: padTex, transparent: true, alphaTest: 0.22, side: THREE.DoubleSide, color: 0x8fa07a }));
     pm.frustumCulled = false;
     scene.add(pm);
-    var psh = new THREE.Mesh(mergeAll(padSh), new THREE.MeshBasicMaterial({ map: softDiscTex(0.5), transparent: true, depthWrite: false, color: 0x08161a, opacity: 0.40 }));
+    var psh = new THREE.Mesh(mergeAll(padSh), new THREE.MeshBasicMaterial({ map: softDiscTex(0.5), transparent: true, depthWrite: false, color: 0x08161a, opacity: 0.50 }));
     psh.renderOrder = 2; psh.frustumCulled = false;
     scene.add(psh);
     // rim stones
