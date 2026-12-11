@@ -29,6 +29,8 @@
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   var scene = new THREE.Scene();
   var camera = new THREE.PerspectiveCamera(64, 1, 0.08, 420);
@@ -42,6 +44,16 @@
       + 0.05 * Math.sin(x * 1.4) * Math.cos(z * 1.1);
   }
   var POND = { x: -1.5, z: -1.0, r: 3.5 };
+  var PLOT_POS = [
+    [5.2, 11.6], [5.2, 9.4], [5.2, 7.2], [5.2, 5.0],
+    [6.9, 11.6], [6.9, 9.4], [6.9, 7.2], [6.9, 5.0]
+  ];
+  function nearBed(x, z, r) {
+    for (var i = 0; i < PLOT_POS.length; i++) {
+      if (Math.hypot(x - PLOT_POS[i][0], z - PLOT_POS[i][1]) < r) return true;
+    }
+    return false;
+  }
   function pondDepth(x, z) {
     var d = Math.hypot(x - POND.x, z - POND.z);
     return smoothstep(POND.r + 1.2, POND.r - 0.6, d); // 1 at centre
@@ -273,7 +285,19 @@
   scene.add(hemi);
   var sun = new THREE.DirectionalLight(0xfff2d8, 2.0);
   sun.position.set(28, 44, 22);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1536, 1536);
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 140;
+  sun.shadow.camera.left = -16;
+  sun.shadow.camera.right = 16;
+  sun.shadow.camera.top = 16;
+  sun.shadow.camera.bottom = -16;
+  sun.shadow.bias = -0.0007;
+  sun.shadow.normalBias = 0.035;
+  sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun);
+  scene.add(sun.target);
   var fill = new THREE.DirectionalLight(0xa9c8ff, 0.35);
   fill.position.set(-24, 18, -30);
   scene.add(fill);
@@ -334,6 +358,7 @@
     groundGeo.computeVertexNormals();
   })();
   var groundMesh = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ map: grassT, vertexColors: true }));
+  groundMesh.receiveShadow = true;
   scene.add(groundMesh);
 
   /* ---------------------------------------------------------------- path */
@@ -415,6 +440,7 @@
       var ang = rnd(0, TAU), rad = Math.sqrt(Math.random()) * 13.5;
       var bx = Math.cos(ang) * rad, bz = Math.sin(ang) * rad;
       if (pondDepth(bx, bz) > 0.12) continue;
+      if (nearBed(bx, bz, 0.86)) continue;
       var blades = rndi(4, 6);
       for (var b = 0; b < blades; b++) {
         var ox = bx + rnd(-0.22, 0.22), oz = bz + rnd(-0.22, 0.22);
@@ -471,6 +497,7 @@
     };
     var mesh = new THREE.Mesh(g, mat);
     mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
     scene.add(mesh);
     window.__grass = mesh;
   })();
@@ -513,13 +540,13 @@
     var j, k;
     for (j = 0; j < tips.length; j++) {
       var tp = tips[j].p, sz = tips[j].s * (opts.leafScale || 1);
-      var cards = rndi(5, 8);
+      var cards = rndi(10, 15);
       for (k = 0; k < cards; k++) {
         var g = new THREE.PlaneGeometry(1, 1);
         var px = tp.x + rnd(-0.42, 0.42) * sz * 0.5;
         var py = tp.y + rnd(-0.34, 0.42) * sz * 0.5;
         var pz = tp.z + rnd(-0.42, 0.42) * sz * 0.5;
-        var s = sz * rnd(1.5, 2.3);
+        var s = sz * rnd(1.05, 1.65);
         var m = M4(px, py, pz, rnd(-0.5, 0.5), rnd(0, TAU), rnd(-0.5, 0.5), s, s, s);
         set.push(bake(g, m));
       }
@@ -564,6 +591,7 @@
     var g = mergeAll(trunkGeos);
     var m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: barkT, color: 0xbfae9c }));
     m.frustumCulled = false;
+    m.castShadow = true; m.receiveShadow = true;
     scene.add(m);
   })();
 
@@ -590,6 +618,7 @@
     };
     var mesh = new THREE.Mesh(g, mat);
     mesh.frustumCulled = false;
+    mesh.castShadow = true; mesh.receiveShadow = true;
     scene.add(mesh);
   });
 
@@ -649,6 +678,7 @@
     });
     var mesh = new THREE.Mesh(g, mat);
     mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
     scene.add(mesh);
   })();
 
@@ -824,6 +854,380 @@
     }
   })();
 
+  /* ================================================================ store */
+  var STORE_KEY = 'bahga.v1';
+  var store = (function () {
+    var d = { plots: {}, lineIdx: null, muted: false, pos: null, watered: {} };
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (raw) { var j = JSON.parse(raw); if (j && j.v === 1 && j.d) d = j.d; }
+    } catch (e) { }
+    if (!d.plots) d.plots = {};
+    return {
+      d: d,
+      save: function () {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify({ v: 1, d: d, t: Date.now() })); } catch (e) { }
+      }
+    };
+  })();
+
+  /* ================================================================ seeds */
+  var SEEDS = [
+    { id: 'rose', name: 'ورد', sub: 'بلوم أحمر', bloom: '#d2405c', leaf: '#3d6b30', h: 0.95, type: 'bush' },
+    { id: 'jasmine', name: 'ياسمين', sub: 'نجوم بيضة وريحة', bloom: '#f6f2df', leaf: '#4a7a3c', h: 1.30, type: 'climber' },
+    { id: 'basil', name: 'ريحان', sub: 'ورق غامق وريحة', bloom: '#e9e5c6', leaf: '#2c5528', h: 0.60, type: 'bush' },
+    { id: 'mint', name: 'نعناع', sub: 'بينتشر على الأرض', bloom: '#dfe6cf', leaf: '#3f7a45', h: 0.38, type: 'spread' },
+    { id: 'tomato', name: 'طماطم', sub: 'حمرا بعد يومين', bloom: '#e8b93a', leaf: '#42703a', h: 1.15, type: 'vine' },
+    { id: 'sunflower', name: 'عبّاد الشمس', sub: 'طويل وبص على الشمس', bloom: '#f0c235', leaf: '#4c7a35', h: 1.65, type: 'tall' }
+  ];
+  var STAGE_AT = [0, 5, 14, 26, 40];       // effective growth hours per stage
+  var STAGE_NAME = ['بذرة', 'برعم صغير', 'نبتة', 'براعم', 'مزهرة'];
+
+  /* ================================================================ soil beds */
+  var PLOTS = PLOT_POS;
+  var plotMeshes = [], plotRing = null, plots = [];
+
+  function soilTex() {
+    var g = cv(256), x = g.x;
+    x.fillStyle = '#5a4632'; x.fillRect(0, 0, 256, 256);
+    var i;
+    for (i = 0; i < 9000; i++) {
+      x.fillStyle = pick(['#6b543c', '#4a3826', '#7a6146', '#3f2f1f', '#8a7358']);
+      x.globalAlpha = rnd(0.3, 0.9);
+      x.fillRect(rnd(0, 256), rnd(0, 256), rnd(1, 4), rnd(1, 4));
+    }
+    x.globalAlpha = 1;
+    for (i = 0; i < 70; i++) {
+      x.strokeStyle = 'rgba(40,28,16,.45)'; x.lineWidth = rnd(2, 6);
+      var yy = rnd(0, 256);
+      x.beginPath(); x.moveTo(0, yy); x.lineTo(256, yy + rnd(-6, 6)); x.stroke();
+    }
+    return tex(g.c, 1);
+  }
+
+  (function buildPlots() {
+    var soilT = soilTex();
+    var matEmpty = new THREE.MeshLambertMaterial({ map: soilT, color: 0xb9a894 });
+    var matDug = new THREE.MeshLambertMaterial({ map: soilT, color: 0x8f7a63 });
+    for (var i = 0; i < PLOTS.length; i++) {
+      var x = PLOTS[i][0], z = PLOTS[i][1], y = surface(x, z);
+      var g = new THREE.PlaneGeometry(1.24, 1.24, 4, 4);
+      var pos = g.attributes.position;
+      for (var v = 0; v < pos.count; v++) pos.setZ(v, rnd(-0.015, 0.015));
+      g.rotateX(-Math.PI / 2);
+      var m = new THREE.Mesh(g, matEmpty);
+      m.position.set(x, y + 0.035, z);
+      m.rotation.y = rnd(0, 0.6);
+      m.receiveShadow = true;
+      scene.add(m);
+      plots.push({ id: 'p' + i, x: x, z: z, y: y, mesh: m, matDug: matDug, matEmpty: matEmpty, plant: null });
+      plotMeshes.push(m);
+    }
+    var edges = [];
+    for (var e = 0; e < PLOTS.length; e++) {
+      var ex = PLOTS[e][0], ez = PLOTS[e][1], ey = surface(ex, ez);
+      for (var side = 0; side < 4; side++) {
+        var bg = new THREE.BoxGeometry(side < 2 ? 1.34 : 0.06, 0.10, side < 2 ? 0.06 : 1.34);
+        var ox = side === 0 ? 0 : (side === 1 ? 0 : (side === 2 ? -0.64 : 0.64));
+        var oz = side === 0 ? -0.64 : (side === 1 ? 0.64 : 0);
+        edges.push(setColor(bake(bg, M4(ex + ox, ey + 0.03, ez + oz)), new THREE.Color('#7a5a3a')));
+      }
+    }
+    var edgeMesh = new THREE.Mesh(mergeAll(edges), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    edgeMesh.castShadow = true; edgeMesh.receiveShadow = true;
+    scene.add(edgeMesh);
+    // highlight ring for the bed you are standing at
+    var ringGeo = new THREE.RingGeometry(0.78, 0.92, 24);
+    ringGeo.rotateX(-Math.PI / 2);
+    plotRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.0, depthWrite: false }));
+    plotRing.renderOrder = 3;
+    scene.add(plotRing);
+  })();
+
+  /* ================================================================ plant shapes */
+  function leafQuad(len, wid, col, rx, ry, x, y, z) {
+    var g = new THREE.PlaneGeometry(wid, len);
+    g.translate(0, len / 2, 0);
+    var geo = bake(g, M4(x, y, z, rx, ry, 0));
+    return setColor(geo, col);
+  }
+
+  function buildPlant(seed, stage) {
+    var geos = [];
+    var leafC = new THREE.Color(seed.leaf);
+    var leafC2 = leafC.clone().multiplyScalar(1.25);
+    var bloomC = new THREE.Color(seed.bloom);
+    var stemC = new THREE.Color('#5c6f3a');
+    var H = seed.h * [0.06, 0.22, 0.5, 0.78, 1.0][stage];
+    var t = seed.type;
+
+    if (stage === 0) {
+      var mound = new THREE.SphereGeometry(0.11, 8, 6);
+      geos.push(setColor(bake(mound, M4(0, 0.04, 0, 0, 0, 0, 1, 0.55, 1)), new THREE.Color('#6b543c')));
+      var tip = new THREE.SphereGeometry(0.035, 6, 5);
+      geos.push(setColor(bake(tip, M4(0, 0.11, 0, 0, 0, 0)), new THREE.Color('#8a6a4a')));
+      return mergeAll(geos);
+    }
+
+    var stems = t === 'bush' ? 4 : (t === 'spread' ? 5 : (t === 'climber' ? 3 : 1));
+    var i, a, rr;
+    for (i = 0; i < stems; i++) {
+      a = (i / stems) * TAU + rnd(-0.3, 0.3);
+      rr = t === 'spread' ? rnd(0.10, 0.30) : rnd(0.03, 0.12);
+      var lean = t === 'spread' ? 1.1 : (t === 'tall' ? 0.05 : rnd(0.06, 0.30));
+      var sh = H * (t === 'tall' ? 1 : rnd(0.8, 1.1));
+      var sx = Math.cos(a) * rr, sz = Math.sin(a) * rr;
+      var cyl = new THREE.CylinderGeometry(0.007, 0.013, sh, 5, 1);
+      cyl.translate(0, sh / 2, 0);
+      geos.push(setColor(bake(cyl, M4(sx, 0, sz, Math.cos(a + 1.57) * lean, 0, Math.sin(a + 1.57) * lean)), stemC));
+      // leaves along the stem
+      var lv = t === 'tall' ? 6 : 3;
+      for (var k = 0; k < lv; k++) {
+        var hy = sh * (0.25 + 0.62 * (k / Math.max(1, lv - 1)));
+        var la = a + k * 1.9;
+        var ll = (t === 'tall' ? 0.30 : 0.17) * (0.6 + 0.7 * (k / lv)) * (stage / 4 + 0.35);
+        var lx = sx + Math.cos(la) * 0.05, lz = sz + Math.sin(la) * 0.05;
+        geos.push(leafQuad(ll, ll * 0.62, k % 2 ? leafC : leafC2, -1.15, la, lx, hy, lz));
+      }
+    }
+
+    if (stage >= 3) {
+      var buds = stage >= 4 ? 1 : 0.55;
+      if (t === 'tall') {
+        var head = new THREE.CylinderGeometry(0.16 * buds, 0.16 * buds, 0.06, 12);
+        head.rotateX(Math.PI / 2);
+        geos.push(setColor(bake(head, M4(0, H, 0)), bloomC));
+        for (var p = 0; p < 12; p++) {
+          var pa = (p / 12) * TAU;
+          var petal = new THREE.PlaneGeometry(0.12 * buds, 0.05);
+          petal.translate(0.15 * buds, 0, 0);
+          geos.push(setColor(bake(petal, M4(0, H, 0, 0, 0, pa)), bloomC.clone().multiplyScalar(1.15)));
+        }
+      } else {
+        var n = t === 'spread' ? 6 : 9;
+        for (var b = 0; b < n; b++) {
+          var ba = (b / n) * TAU + rnd(0, 0.5);
+          var br = t === 'spread' ? rnd(0.12, 0.3) : rnd(0.05, 0.16);
+          var by = H * rnd(0.55, 1.0);
+          var bs = (t === 'climber' ? 0.028 : 0.038) * buds;
+          var bg = new THREE.SphereGeometry(bs, 7, 6);
+          geos.push(setColor(bake(bg, M4(Math.cos(ba) * br, by, Math.sin(ba) * br)), bloomC));
+        }
+      }
+    }
+    return mergeAll(geos);
+  }
+
+  var plantMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  var plantColliders = [];
+
+  function stageOf(growth) {
+    var s = 0;
+    for (var i = 0; i < STAGE_AT.length; i++) if (growth >= STAGE_AT[i]) s = i;
+    return s;
+  }
+  function growthNow(p) {
+    var g = p.growth || 0;
+    var last = p.lastTick || Date.now();
+    var hrs = Math.max(0, (Date.now() - last) / 3600000);
+    var watered = (Date.now() - (p.wateredAt || 0)) < 8 * 3600000;
+    return g + hrs * (watered ? 1 : 0.28);
+  }
+
+  function refreshPlant(p) {
+    var rec = store.d.plots[p.id];
+    if (!rec || !rec.seed) {
+      if (p.plant) { scene.remove(p.plant); p.plant = null; }
+      return;
+    }
+    var seed = null;
+    for (var i = 0; i < SEEDS.length; i++) if (SEEDS[i].id === rec.seed) seed = SEEDS[i];
+    if (!seed) return;
+    var growth = growthNow(rec);
+    var st = stageOf(growth);
+    if (p.plant && p.plant.userData.stage === st && p.plant.userData.seed === seed.id) return;
+    if (p.plant) scene.remove(p.plant);
+    var geo = buildPlant(seed, st);
+    var mesh = new THREE.Mesh(geo, plantMat);
+    mesh.position.set(p.x, p.y + 0.03, p.z);
+    mesh.rotation.y = (p.id.charCodeAt(1) * 1.7) % TAU;
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.userData.stage = st; mesh.userData.seed = seed.id;
+    scene.add(mesh);
+    p.plant = mesh;
+  }
+
+  function plotRecord(id) {
+    if (!store.d.plots[id]) store.d.plots[id] = { seed: null, dug: false, plantedAt: 0, wateredAt: 0, growth: 0, lastTick: Date.now() };
+    return store.d.plots[id];
+  }
+
+  function applyPlotLook(p) {
+    var rec = store.d.plots[p.id] || {};
+    p.mesh.material = rec.dug ? p.matDug : p.matEmpty;
+  }
+
+  function tickGrowth() {
+    var changed = false;
+    for (var i = 0; i < plots.length; i++) {
+      var p = plots[i], rec = store.d.plots[p.id];
+      if (!rec || !rec.seed) continue;
+      var g = growthNow(rec);
+      var st = stageOf(g);
+      rec.growth = g; rec.lastTick = Date.now();
+      if (!p.plant || p.plant.userData.stage !== st) { refreshPlant(p); changed = true; }
+    }
+    if (changed) store.save();
+  }
+
+  /* ================================================================ seed sheet + prompts */
+  var seedSheet = $('#seedSheet'), promptEl = $('#prompt'), reticle = $('#reticle');
+  var activePlot = null, selectedSeed = null;
+
+  (function buildSeedCards() {
+    var grid = $('#seedGrid');
+    SEEDS.forEach(function (s) {
+      var d = document.createElement('div');
+      d.className = 'seedCard';
+      d.setAttribute('data-seed', s.id);
+      d.innerHTML = '<span class="seedDot" style="background:' + s.bloom + '"></span>' +
+        '<span><span class="seedName">' + s.name + '</span><br><span class="seedSub">' + s.sub + '</span></span>';
+      d.addEventListener('click', function () { pickSeed(s); });
+      grid.appendChild(d);
+    });
+  })();
+
+  function openSeeds() { seedSheet.classList.add('on'); updateSeedNote(); }
+  function closeSeeds() { seedSheet.classList.remove('on'); }
+  $('#closeSeeds').addEventListener('click', closeSeeds);
+  $('#bag').addEventListener('click', function () {
+    if (seedSheet.classList.contains('on')) closeSeeds(); else openSeeds();
+  });
+
+  function updateSeedNote() {
+    var note = $('#seedNote');
+    var rec = activePlot ? store.d.plots[activePlot.id] : null;
+    if (activePlot && rec && rec.dug && !rec.seed) note.textContent = 'الأرض محفورة، اختاري بذرة وهتنزل فيها.';
+    else if (activePlot && rec && rec.seed) note.textContent = 'في نبتة هنا بالفعل. روحي لأرض فاضية تانية.';
+    else if (activePlot) note.textContent = 'احفري الأرض الأول (زرار احفري تحت).';
+    else note.textContent = 'قربي من أرض فاضية في الحديقة، وبعدين اختاري بذرة.';
+  }
+
+  function pickSeed(seed) {
+    selectedSeed = seed;
+    var target = null;
+    if (activePlot) {
+      var r = store.d.plots[activePlot.id];
+      if (r && r.dug && !r.seed) target = activePlot;
+    }
+    if (!target) {
+      for (var i = 0; i < plots.length; i++) {
+        var rec = store.d.plots[plots[i].id];
+        if (rec && rec.dug && !rec.seed) { target = plots[i]; break; }
+      }
+    }
+    if (!target) { updateSeedNote(); $('#seedNote').textContent = 'مفيش أرض محفورة. اقفلي الشنطة، روحي لأرض فاضية واضغطي "احفري".'; return; }
+    var rec2 = plotRecord(target.id);
+    rec2.seed = seed.id;
+    rec2.plantedAt = Date.now();
+    rec2.lastTick = Date.now();
+    rec2.growth = 0;
+    rec2.wateredAt = 0;
+    store.save();
+    refreshPlant(target);
+    applyPlotLook(target);
+    closeSeeds();
+    updatePrompt(true);
+  }
+
+  function plantCollidersRefresh() {
+    plantColliders.length = 0;
+    for (var i = 0; i < plots.length; i++) {
+      var rec = store.d.plots[plots[i].id];
+      if (rec && rec.seed) plantColliders.push({ x: plots[i].x, z: plots[i].z, r: 0.45 });
+    }
+  }
+
+  function updatePrompt(force) {
+    var best = null, bestD = 2.4;
+    for (var i = 0; i < plots.length; i++) {
+      var d = Math.hypot(view.x - plots[i].x, view.z - plots[i].z);
+      if (d < bestD) { bestD = d; best = plots[i]; }
+    }
+    activePlot = best;
+    if (!best) {
+      promptEl.classList.remove('on'); reticle.classList.remove('on');
+      plotRing.material.opacity = 0;
+      return;
+    }
+    reticle.classList.add('on');
+    plotRing.position.set(best.x, best.y + 0.05, best.z);
+    plotRing.material.opacity = 0.55 + 0.25 * Math.sin(uTime.value * 3);
+    var rec = store.d.plots[best.id] || {};
+    var label = null;
+    if (!rec.dug) label = 'احفري هنا';
+    else if (!rec.seed) label = 'اغرسي بذرة';
+    else if ((Date.now() - (rec.wateredAt || 0)) > 6 * 3600000 && stageOf(growthNow(rec)) < 4) label = 'اسقي';
+    if (label) {
+      promptEl.textContent = label;
+      promptEl.classList.add('on');
+      promptEl.dataset.act = label === 'احفري هنا' ? 'dig' : (label === 'اغرسي بذرة' ? 'plant' : 'water');
+    } else {
+      promptEl.classList.remove('on');
+      promptEl.dataset.act = '';
+    }
+    if (force) updateSeedNote();
+  }
+
+  promptEl.addEventListener('click', function () {
+    var act = promptEl.dataset.act;
+    if (!activePlot) return;
+    var rec = plotRecord(activePlot.id);
+    if (act === 'dig') {
+      rec.dug = true;
+      store.save();
+      applyPlotLook(activePlot);
+      updatePrompt(true);
+      openSeeds();
+    } else if (act === 'plant') {
+      openSeeds();
+    } else if (act === 'water') {
+      rec.wateredAt = Date.now();
+      rec.lastTick = Date.now();
+      store.save();
+      spawnWater(activePlot);
+      updatePrompt(true);
+    }
+  });
+
+  /* little watering splash */
+  var drops = [];
+  function spawnWater(p) {
+    for (var i = 0; i < 14; i++) {
+      var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0x9fd6ff, transparent: true, opacity: 0.9, depthWrite: false }));
+      s.scale.set(0.09, 0.09, 1);
+      s.position.set(p.x + rnd(-0.4, 0.4), p.y + rnd(0.8, 1.3), p.z + rnd(-0.4, 0.4));
+      s.userData.v = rnd(0.9, 1.9);
+      scene.add(s); drops.push(s);
+    }
+  }
+
+  function updateDrops(dt) {
+    for (var i = drops.length - 1; i >= 0; i--) {
+      var s = drops[i];
+      s.position.y -= s.userData.v * dt;
+      s.material.opacity -= dt * 1.4;
+      if (s.material.opacity <= 0) { scene.remove(s); drops.splice(i, 1); }
+    }
+  }
+
+  /* restore saved garden */
+  (function restore() {
+    for (var i = 0; i < plots.length; i++) applyPlotLook(plots[i]);
+    for (var k = 0; k < plots.length; k++) refreshPlant(plots[k]);
+    plantCollidersRefresh();
+  })();
+
   /* ---------------------------------------------------------------- view state */
   var view = {
     x: 3.05, z: 13.4, yaw: 0.24, pitch: -0.03,
@@ -851,8 +1255,8 @@
     if (e.pointerId === lookId) {
       var dx = e.clientX - lookLast.x, dy = e.clientY - lookLast.y;
       lookLast.x = e.clientX; lookLast.y = e.clientY;
-      view.yaw -= dx * 0.0032;
-      view.pitch = clamp(view.pitch - dy * 0.0026, -0.85, 0.75);
+      view.yaw -= dx * 0.0062;
+      view.pitch = clamp(view.pitch - dy * 0.0048, -1.15, 0.80);
     } else if (e.pointerId === stickId) {
       var vx = e.clientX - stickOrigin.x, vy = e.clientY - stickOrigin.y;
       var len = Math.hypot(vx, vy), max = 42;
@@ -891,6 +1295,10 @@
       var t = trees[i];
       if (Math.hypot(x - t.x, z - t.z) < t.r + 0.35) return true;
     }
+    for (var k = 0; k < plantColliders.length; k++) {
+      var pc = plantColliders[k];
+      if (Math.hypot(x - pc.x, z - pc.z) < pc.r) return true;
+    }
     return false;
   }
 
@@ -900,7 +1308,10 @@
     if (keys['s'] || keys['arrowdown']) fwd -= 1;
     if (keys['a'] || keys['arrowleft']) side -= 1;
     if (keys['d'] || keys['arrowright']) side += 1;
-    fwd -= stickVec.y; side += stickVec.x;
+    if (stickId !== null) {
+      fwd += -stickVec.y;
+      view.yaw -= stickVec.x * dt * 2.0;
+    }
     var mag = Math.hypot(fwd, side);
     if (mag > 1) { fwd /= mag; side /= mag; mag = 1; }
     var speed = 2.15;
@@ -923,6 +1334,7 @@
     duskTop: new THREE.Color('#4a5a94'), duskHor: new THREE.Color('#f3a878')
   };
   var theme = { day: 1, night: 0 };
+  var sunDirWorld = new THREE.Vector3(0.35, 0.62, 0.4).normalize();
   function computeSky(hour) {
     var t = hour;
     var rise = SUN.rise, set = SUN.set;
@@ -941,16 +1353,18 @@
     fogCol.copy(s.hor).lerp(s.top, 0.35);
     scene.fog.color.copy(fogCol);
     scene.fog.density = lerp(0.026, 0.016, s.dayUp);
-    hemi.intensity = lerp(0.46, 1.05, s.dayUp);
+    hemi.intensity = lerp(0.40, 0.72, s.dayUp);
     hemi.color.copy(new THREE.Color('#243a5c').lerp(new THREE.Color('#bfe0ff'), s.dayUp));
     hemi.groundColor.setHex(0x3a4a2a);
-    sun.intensity = lerp(0.16, 2.05, s.dayUp);
+    sun.intensity = lerp(0.14, 2.75, s.dayUp);
     sun.color.copy(new THREE.Color('#9fb6e0').lerp(new THREE.Color('#fff3d9'), s.dayUp));
-    fill.intensity = lerp(0.12, 0.38, s.dayUp);
+    fill.intensity = lerp(0.10, 0.26, s.dayUp);
     var ang = ((hour - 6) / 12) * Math.PI;
     var sunEl = Math.sin(ang);
     var sd = new THREE.Vector3(Math.cos(ang) * 0.9, Math.max(sunEl, -0.2) * 1.1, 0.42).normalize();
+    if (sd.y > 0.72) { sd.y = 0.72; sd.normalize(); }
     skyU.uSunDir.value.copy(sd);
+    sunDirWorld.copy(sd);
     sun.position.copy(sd).multiplyScalar(60);
     sunSprite.position.copy(sd).multiplyScalar(150);
     sunSprite.material.opacity = clamp(sunEl * 1.6, 0, 1);
@@ -970,7 +1384,10 @@
     }
     fireflies.pts.material.opacity = clamp((1 - s.dayUp) * 0.95, 0, 1);
     for (var b = 0; b < butterflies.length; b++) butterflies[b].material.opacity = clamp(s.dayUp, 0, 1);
-    document.body.classList.toggle('night', s.dayUp < 0.45);
+    var isNight = s.dayUp < 0.45;
+    document.body.classList.toggle('night', isNight);
+    var mt = document.querySelector('meta[name=theme-color]');
+    if (mt) mt.setAttribute('content', isNight ? '#0e1522' : '#cfe4ee');
   }
 
   /* ---------------------------------------------------------------- clock + weather */
@@ -1021,7 +1438,12 @@
         setAmbience();
         tickClock();
       }
-    }).catch(function () { weather.text = ''; });
+    }).catch(function () {
+      weather.temp = null; weather.code = null;
+      $('#temp').textContent = '—';
+      $('#cond').textContent = 'الجو مش متاح';
+      setTimeout(loadWeather, 45000);
+    });
   }
 
   /* ---------------------------------------------------------------- daily lines */
@@ -1030,6 +1452,7 @@
   fetch('lines365.json?v=9').then(function (r) { return r.json(); }).then(function (j) {
     if (Array.isArray(j) && j.length > 20) { LINES = j; lineIdx = (window.__forceLine !== undefined ? window.__forceLine : dayOfYear()) % j.length; showLine(); }
   }).catch(function () { });
+  if (store.d.lineIdx !== null && store.d.lineIdx !== undefined) lineIdx = store.d.lineIdx;
   function dayOfYear() {
     var now = new Date(), start = new Date(now.getFullYear(), 0, 0);
     return Math.floor((now - start) / 86400000);
@@ -1039,7 +1462,10 @@
     el.textContent = LINES[lineIdx % LINES.length];
 
   }
-  $('#nextLine').addEventListener('click', function () { lineIdx = (lineIdx + 1) % LINES.length; showLine(); });
+  $('#nextLine').addEventListener('click', function () {
+    lineIdx = (lineIdx + 1) % LINES.length;
+    store.d.lineIdx = lineIdx; store.save(); showLine();
+  });
 
   /* ---------------------------------------------------------------- audio */
   var actx = null, musicGain = null, ambEls = {}, ambTarget = 'breeze', audioOn = true, musicTimer = null;
@@ -1141,6 +1567,7 @@
 
   $('#mute').addEventListener('click', function () {
     audioOn = !audioOn;
+    store.d.muted = !audioOn; store.save();
     this.classList.toggle('off', !audioOn);
     this.querySelector('.cut').style.display = audioOn ? 'none' : '';
     if (musicGain && actx) musicGain.gain.linearRampToValueAtTime(audioOn ? 0.9 : 0.0, actx.currentTime + 0.6);
@@ -1148,7 +1575,7 @@
   });
 
   /* ---------------------------------------------------------------- loop */
-  var lastT = 0, frameN = 0, fpsT = 0;
+  var lastT = 0, frameN = 0, fpsT = 0, promptClock = 0;
   function resize() {
     var w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h, false);
@@ -1170,6 +1597,9 @@
     camera.rotation.set(view.pitch, view.yaw, 0);
 
     sky.position.copy(camera.position);
+    sun.target.position.set(view.x, gy, view.z);
+    sun.position.set(view.x + sunDirWorld.x * 55, gy + sunDirWorld.y * 55, view.z + sunDirWorld.z * 55);
+    sun.target.updateMatrixWorld();
     stars.position.copy(camera.position).multiplyScalar(0.92);
     for (var c = 0; c < clouds.length; c++) {
       clouds[c].position.x += clouds[c].userData.sp * dt;
@@ -1198,6 +1628,9 @@
       butterflies[b].scale.set(0.22 * flap, 0.19, 1);
     }
 
+    updateDrops(dt);
+    promptClock += dt;
+    if (promptClock > 0.25) { promptClock = 0; updatePrompt(false); }
     renderer.render(scene, camera);
     frameN++;
     if (!window.__firstFrame) { window.__firstFrame = true; onFirstFrame(); }
@@ -1229,12 +1662,60 @@
     var mm2 = location.search.match(/[?&]l=(\d+)/);
     if (mm2) { window.__forceLine = parseInt(mm2[1], 10); }
   }
+  setInterval(function () { tickGrowth(); plantCollidersRefresh(); }, 45000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { tickGrowth(); plantCollidersRefresh(); } });
+  setInterval(function () {
+    store.d.pos = { x: view.x, z: view.z, yaw: view.yaw };
+    store.save();
+  }, 6000);
+
+  (function earlyTheme() {
+    var h = new Date().getHours() + new Date().getMinutes() / 60;
+    var night = (h < 6.2 || h > 17.2);
+    if (night) document.body.classList.add('night');
+    var mt = document.querySelector('meta[name=theme-color]');
+    if (mt) mt.setAttribute('content', night ? '#0e1522' : '#cfe4ee');
+  })();
+
+  /* test hooks (screenshots only) */
+  if (location.search.indexOf('sheet') >= 0) setTimeout(openSeeds, 700);
+  if (location.search.indexOf('planttest') >= 0) setTimeout(function () {
+    var gm = location.search.match(/[?&]g=(\d+)/);
+    var grow = gm ? parseInt(gm[1], 10) : 30;
+    var sid = (location.search.match(/[?&]s=([a-z]+)/) || [0, 'rose'])[1];
+    var p = plots[0], r = plotRecord(p.id);
+    r.dug = true; r.seed = sid; r.plantedAt = Date.now(); r.lastTick = Date.now(); r.growth = grow; r.wateredAt = Date.now();
+    store.save(); applyPlotLook(p); refreshPlant(p); plantCollidersRefresh();
+    view.x = p.x + 0.3; view.z = p.z + 2.0; view.yaw = 0.05; view.pitch = -0.28;
+  }, 900);
+
   /* ---------------------------------------------------------------- boot */
+  if (store.d.pos) {
+    view.x = store.d.pos.x; view.z = store.d.pos.z;
+    if (typeof store.d.pos.yaw === 'number') view.yaw = store.d.pos.yaw;
+  }
+  if (store.d.muted) {
+    audioOn = false;
+    $('#mute').classList.add('off');
+    var cut = $('#mute').querySelector('.cut'); if (cut) cut.style.display = '';
+  }
   tickClock();
   setInterval(tickClock, 1000);
   loadWeather();
   setInterval(loadWeather, 900000);
   showLine();
   window.__debug = { scene: scene, renderer: renderer, view: view };
+  if (location.search.indexOf('dbg2') >= 0) {
+    var bb = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), new THREE.MeshLambertMaterial({ color: 0xcc2222 }));
+    bb.position.set(view.x - 1.6, surface(view.x, view.z) + 2.4, view.z - 6);
+    bb.castShadow = true; bb.receiveShadow = true; scene.add(bb);
+  }
+  if (location.search.indexOf('dbg') >= 0) {
+    setTimeout(function () {
+      var i = renderer.info;
+      var d = 'calls=' + i.render.calls + ' tris=' + i.render.triangles + ' shadow=' + (renderer.shadowMap.enabled ? 1 : 0) + ' shadowmap=' + (sun.shadow.map ? sun.shadow.map.width : 'none') + ' sunI=' + sun.intensity.toFixed(2);
+      $('#err').style.display = 'block'; $('#err').textContent = d;
+    }, 2500);
+  }
   requestAnimationFrame(frame);
 })();
