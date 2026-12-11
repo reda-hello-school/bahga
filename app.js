@@ -1402,7 +1402,7 @@ function bootBahga() {
     scene.fog.color.copy(fogCol);
     scene.fog.density = lerp(0.026, 0.016, s.dayUp);
     hemi.intensity = lerp(0.40, 0.72, s.dayUp);
-    dappleU.up.value = s.dayUp;
+    dappleU.up.value = 0.0;   /* gobo off: reads as dirt patches, not dappled light, until tuned */
     hemi.color.copy(new THREE.Color('#243a5c').lerp(new THREE.Color('#bfe0ff'), s.dayUp));
     hemi.groundColor.setHex(0x3a4a2a);
     sun.intensity = lerp(0.14, 2.75, s.dayUp);
