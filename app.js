@@ -20,12 +20,25 @@ function bootBahga() {
   }
 
   var TAU = Math.PI * 2;
+  /* one fixed roll for the whole build: the same seed lays out the same garden every load */
+  var SEED = (function () {
+    var mm = location.search.match(/[?&]seed=(\d+)/);
+    return mm ? parseInt(mm[1], 10) : 76954;
+  })();
+  var RNG = (function (a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  })(SEED);
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function lerp(a, b, t) { return a + (b - a) * t; }
   function smoothstep(e0, e1, x) { var t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); }
-  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function rnd(a, b) { return a + RNG() * (b - a); }
   function rndi(a, b) { return Math.floor(rnd(a, b + 1)); }
-  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function pick(a) { return a[Math.floor(RNG() * a.length)]; }
   var AR = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
   function ar(n) { return String(n).replace(/[0-9]/g, function (d) { return AR[+d]; }); }
 
@@ -149,7 +162,7 @@ function bootBahga() {
     var palette = tint || ['#4f7a3a', '#3f6730', '#5f8a45', '#37582a', '#6a9350', '#4a7238'];
     var i;
     for (i = 0; i < 42; i++) {
-      var a = rnd(0, TAU), d = Math.pow(Math.random(), 0.62) * 108;
+      var a = rnd(0, TAU), d = Math.pow(RNG(), 0.62) * 108;
       var px = 128 + Math.cos(a) * d, py = 128 + Math.sin(a) * d * 0.92;
       var rr = rnd(9, 19) * (1 - d / 190);
       x.save(); x.translate(px, py); x.rotate(rnd(0, TAU));
@@ -338,7 +351,7 @@ function bootBahga() {
   var stars = (function () {
     var N = 700, p = new Float32Array(N * 3);
     for (var i = 0; i < N; i++) {
-      var u = Math.random(), v = Math.random() * 0.86;
+      var u = RNG(), v = RNG() * 0.86;
       var th = u * TAU, ph = Math.acos(1 - v);
       p[i * 3] = Math.sin(ph) * Math.cos(th) * 190;
       p[i * 3 + 1] = Math.cos(ph) * 190 * 0.9 + 8;
@@ -511,8 +524,8 @@ function bootBahga() {
       var n = 28;
       for (var i = 0; i < n; i++) {
         var a = (i / n) * Math.PI * 2 + rnd(-0.12, 0.12);
-        var rr = (0.14 + Math.random() * 0.17) * cv.width;
-        var dist = (0.15 + Math.random() * 0.15) * cv.width;
+        var rr = (0.14 + RNG() * 0.17) * cv.width;
+        var dist = (0.15 + RNG() * 0.15) * cv.width;
         var px = cv.width / 2 + Math.cos(a) * dist;
         var py = cv.height / 2 + Math.sin(a) * dist * 0.82;
         var g2 = cx.createRadialGradient(px, py, rr * 0.2, px, py, rr);
@@ -665,7 +678,7 @@ function bootBahga() {
       var u = (i % 128) / 127;
       var edge = Math.min(u, 1 - u);
       var a = smoothstep(0.0, 0.30, edge);
-      var n = 0.94 + 0.06 * Math.random();
+      var n = 0.94 + 0.06 * RNG();
       var v = 255 * a * n;
       img.data[i * 4] = v; img.data[i * 4 + 1] = v; img.data[i * 4 + 2] = v;
       img.data[i * 4 + 3] = 255;
@@ -684,11 +697,11 @@ function bootBahga() {
       var u = (i % 128) / 127;
       var edge = Math.min(u, 1 - u);
       var a = smoothstep(0.0, 0.22, edge);
-      var n = 0.5 + 0.5 * Math.random();
+      var n = 0.5 + 0.5 * RNG();
       img.data[i * 4] = 132 + n * 44;
       img.data[i * 4 + 1] = 114 + n * 40;
       img.data[i * 4 + 2] = 86 + n * 38;
-      img.data[i * 4 + 3] = 255 * a * (0.75 + 0.25 * Math.random());
+      img.data[i * 4 + 3] = 255 * a * (0.75 + 0.25 * RNG());
     }
     x.putImageData(img, 0, 0);
     var t = new THREE.CanvasTexture(g.c);
@@ -810,14 +823,14 @@ function bootBahga() {
     var clumps = 4600;
     var cBase = new THREE.Color('#d8e6b8'), cTip = new THREE.Color('#f4f8e4');
     for (var t = 0; t < clumps; t++) {
-      var ang = rnd(0, TAU), rad = 28 * Math.pow(Math.random(), 0.62);
+      var ang = rnd(0, TAU), rad = 28 * Math.pow(RNG(), 0.62);
       var bx = Math.cos(ang) * rad, bz = Math.sin(ang) * rad;
       if (pondDepth(bx, bz) > 0.12) continue;
       if (nearBed(bx, bz, 0.92)) continue;
       var pd = pathDist(bx, bz);
       if (pd < 1.45) continue;
       var dSpawn = Math.hypot(bx - 3.05, bz - 13.4);
-      if (dSpawn < 6 && Math.random() < 0.8 * (1 - dSpawn / 6)) continue;
+      if (dSpawn < 6 && RNG() < 0.8 * (1 - dSpawn / 6)) continue;
       var gy = surface(bx, bz) - 0.02;
       var w = rnd(0.24, 0.44), h = w * rnd(0.6, 1.9);
       var tint = rnd(0.76, 1.14);
@@ -855,11 +868,11 @@ function bootBahga() {
     /* ground-cover layer: built straight into typed arrays, no manual stride maths */
     var covPos = [], covNor = [], covCol = [], covUv = [], covSt = [];
     for (var cv2 = 0; cv2 < 1900; cv2++) {
-      var ca2 = rnd(0, TAU), cr2 = 26 * Math.pow(Math.random(), 0.55);
+      var ca2 = rnd(0, TAU), cr2 = 26 * Math.pow(RNG(), 0.55);
       var cxp = Math.cos(ca2) * cr2, czp = Math.sin(ca2) * cr2;
       if (pondDepth(cxp, czp) > 0.12 || nearBed(cxp, czp, 0.8) || pathDist(cxp, czp) < 1.45) continue;
       var dS2 = Math.hypot(cxp - 3.05, czp - 13.4);
-      if (dS2 < 5 && Math.random() < 0.8 * (1 - dS2 / 5)) continue;
+      if (dS2 < 5 && RNG() < 0.8 * (1 - dS2 / 5)) continue;
       var cgy = surface(cxp, czp) - 0.02;
       var cw = rnd(0.10, 0.20), chh = cw * rnd(0.5, 1.1);
       var caa = rnd(0, TAU);
@@ -952,7 +965,7 @@ function bootBahga() {
         var nd = d.clone();
         var ax = new THREE.Vector3(rnd(-1, 1), rnd(-0.1, 0.4), rnd(-1, 1)).normalize();
         nd.applyAxisAngle(ax, rnd(0.42, 0.95)).normalize();
-        if (nd.y < 0.12) { nd.y = 0.12 + Math.random() * 0.25; nd.normalize(); }
+        if (nd.y < 0.12) { nd.y = 0.12 + RNG() * 0.25; nd.normalize(); }
         addBranch(list, tips, end.x, end.y, end.z, nd, len * rnd(0.55, 0.78), rad * 0.58, depth - 1, opts);
       }
     } else {
@@ -986,12 +999,12 @@ function bootBahga() {
       var tp = tips[i].p, sz = tips[i].s;
       for (k = 0; k < perTip; k++) {
         var g = new THREE.PlaneGeometry(1, 1);
-        var rr = Math.pow(Math.random(), 0.5);
+        var rr = Math.pow(RNG(), 0.5);
         var px = tp.x + rnd(-1, 1) * sz * 0.7 * wide * rr;
         var py = tp.y + rnd(-1, 1) * sz * 0.5 * tall * rr;
         var pz = tp.z + rnd(-1, 1) * sz * 0.7 * wide * rr;
         var sc = sz * rnd(2.0, 2.8) * leafScale;
-        var flip = Math.random() < 0.5 ? -1 : 1;
+        var flip = RNG() < 0.5 ? -1 : 1;
         var m = M4(px, py, pz, rnd(-0.35, 0.35), rnd(0, TAU), rnd(-0.35, 0.35), sc * flip, sc, sc);
         tmp.set(px, py, pz);
         var dc = Math.min(1, tmp.distanceTo(cen) / Math.max(0.001, spread));
@@ -1010,7 +1023,7 @@ function bootBahga() {
       var fv = rnd(0.62, 0.78);
       leafSets.inner.push(setColor(bake(ig, im2), new THREE.Color(fv, fv, fv)));
     }
-    trees.push({ x: cx, z: cz, r: Math.max(trunkR * 2.6, spread * 0.85) });
+    trees.push({ x: cx, z: cz, r: Math.max(trunkR * 2.6, spread * 0.85), cr: trunkR * 1.9 });
     treeShadows.push({ x: cx, z: cz, r: Math.max(1.5, spread * 1.15) });
   }
 
@@ -1316,7 +1329,7 @@ function bootBahga() {
     function leaves(x, y, z, sc) {
       for (var lf = 0; lf < 3; lf++) {
         var lg = new THREE.PlaneGeometry(sc * rnd(0.9, 1.5), sc * rnd(0.5, 0.9));
-        var lc = new THREE.Color('#8aa863').lerp(new THREE.Color('#c2d69a'), Math.random() * 0.5);
+        var lc = new THREE.Color('#8aa863').lerp(new THREE.Color('#c2d69a'), RNG() * 0.5);
         leafGeos.push(setColor(bake(lg, M4(x + rnd(-0.04, 0.04), y + sc * 0.22, z + rnd(-0.04, 0.04), -0.95, rnd(0, TAU), 0)), lc));
       }
     }
@@ -1330,7 +1343,7 @@ function bootBahga() {
         if (pondDepth(x, z) > 0.05 || pathDist(x, z) < 1.1) continue;
         var y = surface(x, z);
         var hh = rnd(0.14, 0.26);
-        var kind = Math.random() < 0.62 ? 'daisy' : 'blossom';
+        var kind = RNG() < 0.62 ? 'daisy' : 'blossom';
         var geos = sets[kind];
         var tint = new THREE.Color(pick(cols));
         var s = rnd(0.10, 0.17);
@@ -1358,7 +1371,7 @@ function bootBahga() {
         placed.push([fx, fz]);
         var fy = surface(fx, fz);
         var fhh = rnd(0.14, 0.26);
-        var fkind = Math.random() < 0.6 ? 'daisy' : 'blossom';
+        var fkind = RNG() < 0.6 ? 'daisy' : 'blossom';
         var fgeos = sets[fkind];
         var ftint = new THREE.Color(pick(cols));
         var fs = rnd(0.10, 0.18);
@@ -1589,7 +1602,7 @@ function bootBahga() {
       x2.fillStyle = grd2; x2.fillRect(0, 0, 256, 256);
       var tones = ['#4a4030', '#5d6b3a', '#3c3324', '#6b7a44', '#7d6a4a'];
       for (var bi = 0; bi < 190; bi++) {
-        var bx2 = rnd(0, 256), by2 = Math.pow(Math.random(), 1.5) * 210, br2 = rnd(2, 10);
+        var bx2 = rnd(0, 256), by2 = Math.pow(RNG(), 1.5) * 210, br2 = rnd(2, 10);
         x2.globalAlpha = rnd(0.10, 0.30);
         x2.fillStyle = pick(tones);
         for (var wi = -1; wi <= 1; wi++) {
@@ -1639,7 +1652,7 @@ function bootBahga() {
       x.clearRect(0, 0, s, s);
       var c = s / 2, R = s * 0.47, i;
       for (i = 0; i < 1100; i++) {
-        var a = rnd(0, TAU), rr = Math.sqrt(Math.random()) * R;
+        var a = rnd(0, TAU), rr = Math.sqrt(RNG()) * R;
         x.fillStyle = pick(['#3f6b39', '#4b7a40', '#356030', '#5a8449', '#2f5629']);
         x.globalAlpha = 0.30;
         x.beginPath(); x.arc(c + Math.cos(a) * rr, c + Math.sin(a) * rr, rnd(2, 7), 0, TAU); x.fill();
@@ -1666,7 +1679,7 @@ function bootBahga() {
       var ccx = POND.x + Math.cos(ca) * cd, ccz = POND.z + Math.sin(ca) * cd;
       var np = ci === 0 ? 3 : 2;
       for (var pj = 0; pj < np; pj++) {
-        var a2 = rnd(0, TAU), r2 = Math.sqrt(Math.random()) * 0.44;
+        var a2 = rnd(0, TAU), r2 = Math.sqrt(RNG()) * 0.44;
         var px = ccx + Math.cos(a2) * r2, pz = ccz + Math.sin(a2) * r2;
         var rad = rnd(0.22, 0.34);
         var padTint = new THREE.Color().setHSL(rnd(0.235, 0.285), rnd(0.20, 0.34), rnd(0.58, 0.82));
@@ -1693,14 +1706,14 @@ function bootBahga() {
     (function () {
       var sa = -0.35;
       while (sa < TAU - 0.30) {
-        sa += rnd(0.055, 0.150) + (Math.random() < 0.16 ? rnd(0.22, 0.40) : 0);
+        sa += rnd(0.055, 0.150) + (RNG() < 0.16 ? rnd(0.22, 0.40) : 0);
         if (sa >= TAU - 0.30) break;
         var rrS = POND.r + 0.44 + rnd(-0.18, 0.34);
         var xs = POND.x + Math.cos(sa) * rrS, zs = POND.z + Math.sin(sa) * rrS;
-        var big = Math.random() < 0.20;
+        var big = RNG() < 0.20;
         var sS = big ? rnd(0.29, 0.41) : rnd(0.13, 0.27);
         addStone(xs, zs, sS, rnd(0.0, 0.55), rnd(0.40, 0.72), sa);
-        if (Math.random() < 0.24) {
+        if (RNG() < 0.24) {
           var sa2 = sa + rnd(-0.055, 0.055), rrS2 = rrS + rnd(-0.26, 0.26);
           addStone(POND.x + Math.cos(sa2) * rrS2, POND.z + Math.sin(sa2) * rrS2,
             sS * rnd(0.42, 0.78), rnd(0.1, 0.7), rnd(0.35, 0.65), sa2);
@@ -2479,43 +2492,35 @@ function bootBahga() {
   };
   var EYE = 1.62;
   var keys = {};
-  var lookId = null, stickId = null, lookLast = { x: 0, y: 0 }, stickOrigin = { x: 0, y: 0 }, stickVec = { x: 0, y: 0 };
+  /* one thumb, whole screen: sweeping turns her, pushing the thumb away from where it
+     landed walks her that way (forward, back, sideways), so every direction moves her */
+  var dragId = null, lookLast = { x: 0, y: 0 }, dragOrigin = { x: 0, y: 0 }, dragVec = { x: 0, y: 0 };
+  var DRAG_MAX = 58;
   var stickEl = $('#stick'), knobEl = $('#knob');
 
   function onDown(e) {
-    var p = e.pointerId, r = canvas.getBoundingClientRect();
-    var y = e.clientY - r.top;
-    if (stickId === null && y > r.height * 0.52 && !stickEl.contains(e.target)) {
-      stickId = p; stickOrigin.x = e.clientX; stickOrigin.y = e.clientY; stickVec.x = 0; stickVec.y = 0;
-      stickEl.style.left = e.clientX + 'px'; stickEl.style.top = e.clientY + 'px';
-      stickEl.classList.add('on');
-      knobEl.style.transform = 'translate(0px,0px)';
-      hideHint();
-    } else if (lookId === null) {
-      lookId = p; lookLast.x = e.clientX; lookLast.y = e.clientY;
-    }
+    if (dragId !== null) return;
+    dragId = e.pointerId;
+    lookLast.x = e.clientX; lookLast.y = e.clientY;
+    dragOrigin.x = e.clientX; dragOrigin.y = e.clientY;
+    dragVec.x = 0; dragVec.y = 0;
+    hideHint();
   }
   function onMove(e) {
-    if (e.pointerId === lookId) {
-      var dx = e.clientX - lookLast.x, dy = e.clientY - lookLast.y;
-      lookLast.x = e.clientX; lookLast.y = e.clientY;
-      if (Math.abs(dx) + Math.abs(dy) < 1.6) return;          /* dead zone: a tap must not jitter the view */
-      view.yaw -= dx * 0.0124;
-      view.pitch = clamp(view.pitch - dy * 0.0096, -1.15, 0.80);
-    } else if (e.pointerId === stickId) {
-      var vx = e.clientX - stickOrigin.x, vy = e.clientY - stickOrigin.y;
-      var len = Math.hypot(vx, vy), max = 42;
-      if (len > max) { vx = vx / len * max; vy = vy / len * max; len = max; }
-      stickVec.x = vx / max; stickVec.y = vy / max;
-      knobEl.style.transform = 'translate(' + vx + 'px,' + vy + 'px)';
-    }
+    if (e.pointerId !== dragId) return;
+    var ddx = e.clientX - lookLast.x, ddy = e.clientY - lookLast.y;
+    lookLast.x = e.clientX; lookLast.y = e.clientY;
+    if (Math.abs(ddx) + Math.abs(ddy) < 1.2) return;
+    view.yaw -= ddx * 0.0092;                                  /* sweep turns her */
+    view.pitch = clamp(view.pitch - ddy * 0.0022, -0.55, 0.45);
+    var ox = e.clientX - dragOrigin.x, oy = e.clientY - dragOrigin.y;
+    var L = Math.hypot(ox, oy);
+    if (L > DRAG_MAX) { ox = ox / L * DRAG_MAX; oy = oy / L * DRAG_MAX; }
+    dragVec.x = ox; dragVec.y = oy;
   }
   function onUp(e) {
-    if (e.pointerId === lookId) lookId = null;
-    if (e.pointerId === stickId) {
-      stickId = null; stickVec.x = 0; stickVec.y = 0;
-      stickEl.classList.remove('on'); stickEl.style.left = '-999px'; stickEl.style.top = '-999px';
-    }
+    if (e.pointerId !== dragId) return;
+    dragId = null; dragVec.x = 0; dragVec.y = 0;
   }
   canvas.addEventListener('pointerdown', onDown, { passive: true });
   window.addEventListener('pointermove', onMove, { passive: true });
@@ -2543,11 +2548,11 @@ function bootBahga() {
   if (helpBtn) helpBtn.addEventListener('click', function () { showHint(7000); });
 
   function blockedAt(x, z) {
-    if (Math.hypot(x, z) > 23.5) return true;
+    if (Math.hypot(x, z) > 34) return true;
     if (pondDepth(x, z) > 0.22) return true;
     for (var i = 0; i < trees.length; i++) {
       var t = trees[i];
-      if (Math.hypot(x - t.x, z - t.z) < t.r + 0.35) return true;
+      if (Math.hypot(x - t.x, z - t.z) < (t.cr || t.r) + 0.30) return true;
     }
     for (var k = 0; k < plantColliders.length; k++) {
       var pc = plantColliders[k];
@@ -2562,11 +2567,12 @@ function bootBahga() {
     if (keys['s'] || keys['arrowdown']) fwd -= 1;
     if (keys['a'] || keys['arrowleft']) side -= 1;
     if (keys['d'] || keys['arrowright']) side += 1;
-    if (stickId !== null) {
-      var sx = Math.abs(stickVec.x) < 0.14 ? 0 : stickVec.x;
-      var sy = Math.abs(stickVec.y) < 0.14 ? 0 : stickVec.y;
-      fwd += -sy;
-      view.yaw -= sx * dt * 2.4;
+    if (dragId !== null) {
+      var sx = dragVec.x / DRAG_MAX, sy = dragVec.y / DRAG_MAX;
+      if (Math.abs(sx) < 0.12) sx = 0;
+      if (Math.abs(sy) < 0.12) sy = 0;
+      fwd += -sy;                                             /* push up walks forward */
+      side += sx;                                             /* push right steps right */
     }
     var mag = Math.hypot(fwd, side);
     if (mag > 1) { fwd /= mag; side /= mag; mag = 1; }
@@ -2876,6 +2882,11 @@ function bootBahga() {
     lineIdx = (lineIdx + 1) % L.length;
     store.d.lineIdx = lineIdx; store.save(); showLine();
   });
+  /* the quote card starts hidden; the small bubble button on the right brings it back */
+  (function () {
+    var lc = $('#lineCard'), lb = $('#lineBtn');
+    if (lc && lb) lb.addEventListener('click', function () { lc.classList.toggle('on'); hideHint(); });
+  })();
   $('#modeBtn').addEventListener('click', function () {
     var cur = SET_ORDER.indexOf(lineMode);
     lineMode = SET_ORDER[(cur + 1) % SET_ORDER.length];
@@ -3030,7 +3041,7 @@ function bootBahga() {
     var buf = ctx.createBuffer(2, len, rate);
     for (var c = 0; c < 2; c++) {
       var d = buf.getChannelData(c);
-      for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6) * 0.6;
+      for (var i = 0; i < len; i++) d[i] = (RNG() * 2 - 1) * Math.pow(1 - i / len, 2.6) * 0.6;
     }
     var conv = ctx.createConvolver();
     conv.buffer = buf;
@@ -3090,7 +3101,7 @@ function bootBahga() {
       var now = actx.currentTime + 0.02;
       var o = actx.createOscillator(), g = actx.createGain();
       o.type = 'sine';
-      o.frequency.value = pick(BELL) * (Math.random() < 0.25 ? 0.5 : 1);
+      o.frequency.value = pick(BELL) * (RNG() < 0.25 ? 0.5 : 1);
       g.gain.setValueAtTime(0, now);
       g.gain.linearRampToValueAtTime(0.05, now + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0008, now + 3.4);
@@ -3100,7 +3111,7 @@ function bootBahga() {
     padChord();
     musicTimer = setInterval(function () {
       padChord();
-      if (Math.random() < 0.75) setTimeout(bell, rnd(600, 4200));
+      if (RNG() < 0.75) setTimeout(bell, rnd(600, 4200));
     }, 9000);
     setTimeout(bell, 2600);
     musicGain.gain.linearRampToValueAtTime(0.9, actx.currentTime + 4.0);
@@ -3194,8 +3205,8 @@ function bootBahga() {
         try {
           stepEl.pause();
           stepEl.currentTime = 0;
-          stepEl.playbackRate = 0.90 + Math.random() * 0.20;
-          stepEl.volume = 0.20 + Math.random() * 0.12;
+          stepEl.playbackRate = 0.90 + RNG() * 0.20;
+          stepEl.volume = 0.20 + RNG() * 0.12;
           safePlay(stepEl);
         } catch (e) {}
       }

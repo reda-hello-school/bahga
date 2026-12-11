@@ -142,6 +142,9 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('cont
   #prompt.on{display:block}
   #bag{right:16px;bottom:var(--pad-bottom);color:var(--ink)}
   #boxBtn{right:16px;bottom:calc(var(--pad-bottom) + 56px);color:var(--ink)}
+  #lineBtn{right:16px;bottom:calc(var(--pad-bottom) + 112px);color:var(--ink)}
+  #lineCard{display:none}
+  #lineCard.on{display:block}
   #boxBtn svg{width:21px;height:21px;fill:none;stroke:var(--ink);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
   #saveLine{pointer-events:auto;font:inherit;font-size:12.5px;font-weight:700;padding:6px 16px;border-radius:999px;
     border:1px solid rgba(217,79,116,.5);background:rgba(217,79,116,.10);color:#b03a5c;cursor:pointer;margin-inline-start:8px}
@@ -221,6 +224,10 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('cont
   <svg viewBox="0 0 24 24" width="21" height="21"><path d="M12 21c0-5 0-8 0-9" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M12 12c0-3.2-2.4-5.6-5.6-5.6C6.4 9.6 8.8 12 12 12z" fill="currentColor"/><path d="M12 13.4c0-2.6 2-4.7 4.6-4.7 0 2.6-2 4.7-4.6 4.7z" fill="currentColor" opacity=".75"/></svg>
 </button>
 
+<button class="rbtn" id="lineBtn" type="button" aria-label="سطر اليوم">
+  <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 5.5h15v9.5h-8.6L6.4 18.6v-3.6H4.5z"/></svg>
+</button>
+
 <button class="rbtn" id="boxBtn" type="button" aria-label="صندوق الحفظ">
   <svg viewBox="0 0 24 24"><path d="M4 8.5h16v11H4z"/><path d="M3 4.5h18v4H3z"/><path d="M10 12.5h4"/></svg>
 </button>
@@ -240,7 +247,7 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('cont
   <div class="sheetNote" id="seedNote">قربي من أرض فاضية في الحديقة، وبعدين اختاري بذرة.</div>
 </div>
 <div id="err"></div>
-<script defer src="app.js?v=91"></script>
+<script defer src="app.js?v=92"></script>
 <img id="digTool" src="tex/tool-dig.webp" alt="">
 </body>
 </html>
