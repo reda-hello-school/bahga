@@ -687,6 +687,8 @@ function bootBahga() {
   addTree(10.9, 15.6, mix(TYPE_BLOSSOM, { h: 4.8, palette: 'pink', leafScale: 0.9, trunkR: 0.19 }));
   addTree(-14.2, 10.4, mix(TYPE_SPREAD, { h: 5.4, palette: 'purple', leafScale: 0.95, trunkR: 0.22 }));
   addTree(13.6, -13.4, mix(TYPE_TALL, { h: 6.2, palette: 'purple', leafScale: 0.9, trunkR: 0.22 }));
+  addTree(6.6, 9.2, mix(TYPE_SPREAD, { h: 5.8, palette: 'purple', leafScale: 1.05, trunkR: 0.26, cards: 22 }));
+  addTree(-7.8, -6.4, mix(TYPE_TALL, { h: 6.6, palette: 'purple', leafScale: 1.0, trunkR: 0.24, cards: 20 }));
   addTree(0.6, -16.4, mix(TYPE_SPREAD, { h: 5.0, palette: 'green', leafScale: 0.95, trunkR: 0.2 }));
 
   /* bushes */
@@ -1656,8 +1658,11 @@ function bootBahga() {
     $('#date').textContent = WD[d.getDay()] + ' ' + ar(d.getDate()) + ' ' + MON[d.getMonth()] + ' ' + ar(d.getFullYear());
     var hh = d.getHours(), mm = d.getMinutes();
     $('#time').textContent = ar(('0' + (hh % 12 === 0 ? 12 : hh % 12)).slice(-2)) + ':' + ar(('0' + mm).slice(-2)) + ' ' + (hh < 12 ? 'ص' : 'م');
-    $('#temp').textContent = weather.temp === null ? '—' : ar(Math.round(weather.temp)) + '°';
-    $('#cond').textContent = condText(weather.code);
+    var hasTemp = (typeof weather.temp === 'number' && isFinite(weather.temp));
+    var tp = $('#temp'), sp = document.querySelector('.meta .sep'), cd = $('#cond');
+    if (tp) tp.textContent = hasTemp ? ar(Math.round(weather.temp)) + '°' : '';
+    if (sp) sp.style.display = hasTemp ? '' : 'none';
+    if (cd) cd.textContent = hasTemp ? condText(weather.code) : 'الجو';
     var hr = (window.__forceHour !== undefined) ? window.__forceHour : (hh + mm / 60);
     applySky(hr);
   }
@@ -1682,9 +1687,10 @@ function bootBahga() {
       }
     }).catch(function () {
       weather.temp = null; weather.code = null;
-      $('#temp').textContent = '—';
-      $('#cond').textContent = 'الجو مش متاح';
-      setTimeout(loadWeather, 45000);
+      weather.tries = (weather.tries || 0) + 1;
+      tickClock();
+      var wait = weather.tries < 3 ? 8000 : (weather.tries < 6 ? 30000 : 90000);
+      setTimeout(loadWeather, wait);
     });
   }
 
