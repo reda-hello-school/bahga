@@ -461,6 +461,20 @@ function bootBahga() {
     FOLIAGE[k] = t;
   });
 
+  /* ---------------------------------------------------------------- outer ground ring */
+  (function () {
+    var ring = new THREE.RingGeometry(62, 158, 96, 1);
+    ring.rotateX(-Math.PI / 2);
+    var t = new THREE.TextureLoader().load('tex/lawn2.jpg');
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(30, 30);
+    var m = new THREE.Mesh(ring, new THREE.MeshLambertMaterial({ map: t, color: 0xcfcfcf }));
+    m.position.y = -0.35;
+    m.frustumCulled = false;
+    scene.add(m);
+  })();
+
   /* ---------------------------------------------------------------- horizon backdrop */
   var BG = { day: null, night: null };
   (function () {
@@ -548,6 +562,25 @@ function bootBahga() {
     new THREE.Vector3(4.2, 0, -9.0),
     new THREE.Vector3(8.2, 0, -4.0)
   ]);
+  function pathAlphaTex() {
+    var g = cv(128), x = g.x;
+    var img = x.createImageData(128, 128);
+    for (var i = 0; i < 128 * 128; i++) {
+      var u = (i % 128) / 127;
+      var edge = Math.min(u, 1 - u);
+      var a = smoothstep(0.0, 0.30, edge);
+      var n = 0.94 + 0.06 * Math.random();
+      var v = 255 * a * n;
+      img.data[i * 4] = v; img.data[i * 4 + 1] = v; img.data[i * 4 + 2] = v;
+      img.data[i * 4 + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    var t = new THREE.CanvasTexture(g.c);
+    t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(1, 1);
+    return t;
+  }
+
   function pathTex() {
     var g = cv(128), x = g.x;
     var img = x.createImageData(128, 128);
@@ -607,7 +640,7 @@ function bootBahga() {
     g.setAttribute('color', new THREE.BufferAttribute(pcol, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
-    var mat = new THREE.MeshLambertMaterial({ map: PHOTO.path2 || PHOTO.path || pathTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, alphaMap: pathTex(), vertexColors: true });
+    var mat = new THREE.MeshLambertMaterial({ map: PHOTO.path2 || PHOTO.path || pathTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, alphaMap: pathAlphaTex(), vertexColors: true });
     mat.color.setHex(0xffffff);
     var m = new THREE.Mesh(g, mat);
     m.renderOrder = 1;
