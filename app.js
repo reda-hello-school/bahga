@@ -1847,7 +1847,7 @@ function bootBahga() {
         applyPlotLook(activePlot);
         updatePrompt(true);
       }, 1280);
-      setTimeout(function () { openSeeds(); }, 1620);
+      setTimeout(function () { openSeeds(); }, 1800);
     } else if (act === 'plant') {
       openSeeds();
     } else if (act === 'water') {
@@ -1870,6 +1870,8 @@ function bootBahga() {
     spawnDirt(p);
     if (el) {
       el.classList.add('on');
+      /* the trowel is gone well before the seed sheet starts sliding up */
+      setTimeout(function () { el.classList.remove('on'); }, 1250);
       var swings = 3, i = 0;
       (function swing() {
         if (i >= swings) {
