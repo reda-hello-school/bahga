@@ -1237,7 +1237,7 @@ function bootBahga() {
     }
     Object.keys(geosByKind).forEach(function (key) {
       if (!geosByKind[key].length) return;
-      var tex = new THREE.TextureLoader().load('tex/plant-' + key + '.png');
+      var tex = featherTex('tex/plant-' + key + '.png', 3, 0.12);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
       var mesh = new THREE.Mesh(mergeAll(geosByKind[key]), new THREE.MeshLambertMaterial({
@@ -1534,21 +1534,91 @@ function bootBahga() {
 
   var butterflies = [];
   (function () {
-    var g = cv(64), x = g.x;
-    x.clearRect(0, 0, 64, 64);
-    x.fillStyle = '#ffd166';
-    x.beginPath(); x.ellipse(22, 26, 15, 12, -0.4, 0, TAU); x.fill();
-    x.beginPath(); x.ellipse(42, 26, 15, 12, 0.4, 0, TAU); x.fill();
-    x.fillStyle = '#f79e4b';
-    x.beginPath(); x.ellipse(24, 40, 10, 8, 0.3, 0, TAU); x.fill();
-    x.beginPath(); x.ellipse(40, 40, 10, 8, -0.3, 0, TAU); x.fill();
-    var t = new THREE.CanvasTexture(g.c); t.colorSpace = THREE.SRGBColorSpace;
-    for (var i = 0; i < 6; i++) {
-      var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
-      s.scale.set(0.22, 0.19, 1);
-      s.userData = { a: rnd(0, TAU), r: rnd(4.5, 13), y: rnd(1.3, 2.4), sp: rnd(0.25, 0.6), ph: rnd(0, TAU) };
-      scene.add(s);
-      butterflies.push(s);
+    /* one wing: forewing + hindwing as two separate lobes, each drawn full size in
+       dark brown and then inset in warm orange, so the margin is crisp on the outside.
+       The wing hinges at x=0 and extends along +x; image bottom maps to the insect's front. */
+    var wingT = (function () {
+      var sz = 256, g = cv(sz), x = g.x;
+      x.clearRect(0, 0, sz, sz);
+      var FORE = { cx: 132, cy: 186, rx: 118, ry: 56, rot: -0.18 };
+      var HIND = { cx: 96, cy: 66, rx: 82, ry: 46, rot: 0.30 };
+      var M = 0.13;
+      function ell(o, k, fill) {
+        x.beginPath();
+        x.ellipse(o.cx, o.cy, o.rx * k, o.ry * k, o.rot, 0, TAU);
+        x.fillStyle = fill; x.fill();
+      }
+      ell(FORE, 1, '#2b1a08'); ell(HIND, 1, '#2b1a08');
+      ell(FORE, 1 - M, '#f0a03a'); ell(HIND, 1 - M, '#e08f2c');
+      x.save();
+      x.beginPath(); x.ellipse(FORE.cx, FORE.cy, FORE.rx * (1 - M), FORE.ry * (1 - M), FORE.rot, 0, TAU); x.clip();
+      var grd = x.createLinearGradient(20, 140, 250, 235);
+      grd.addColorStop(0, 'rgba(255,232,180,0.90)');
+      grd.addColorStop(0.55, 'rgba(255,196,120,0.25)');
+      grd.addColorStop(1, 'rgba(150,80,20,0.35)');
+      x.fillStyle = grd; x.fillRect(0, 0, sz, sz);
+      x.strokeStyle = 'rgba(52,28,10,0.90)';
+      x.lineWidth = 5; x.lineCap = 'round';
+      var veins = [
+        [10, 168, 120, 232], [10, 172, 196, 214], [10, 176, 244, 190],
+        [10, 158, 96, 96], [10, 152, 164, 62]
+      ];
+      for (var vi = 0; vi < veins.length; vi++) {
+        var v = veins[vi];
+        x.beginPath(); x.moveTo(v[0], v[1]);
+        x.quadraticCurveTo((v[0] + v[2]) / 2, (v[1] + v[3]) / 2 - 12, v[2], v[3]);
+        x.stroke();
+      }
+      x.restore();
+      x.fillStyle = 'rgba(43,26,8,0.95)';
+      x.beginPath(); x.ellipse(10, 156, 30, 40, 0, 0, TAU); x.fill();
+      return tex(g.c, 0);
+    })();
+    var wingGeo = new THREE.PlaneGeometry(0.092, 0.088);
+    wingGeo.rotateX(-Math.PI / 2);
+    wingGeo.translate(0.046, 0, 0);
+    var wingMat = new THREE.MeshLambertMaterial({ map: wingT, transparent: true, alphaTest: 0.30, side: THREE.DoubleSide, depthWrite: false, color: 0xffffff });
+    var bodyGeo = new THREE.CylinderGeometry(0.0105, 0.0075, 0.050, 8);
+    bodyGeo.rotateX(Math.PI / 2);
+    var bodyMat = new THREE.MeshBasicMaterial({ color: 0x2e1c0c });
+    var headGeo = new THREE.SphereGeometry(0.0105, 7, 6);
+    var abdomenGeo = new THREE.SphereGeometry(0.0110, 8, 7);
+    abdomenGeo.scale(1, 0.80, 1.5);
+    var antGeo = new THREE.BufferGeometry();
+    antGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+      0.004, 0.010, 0.034, 0.024, 0.036, 0.082,
+      -0.004, 0.010, 0.034, -0.024, 0.036, 0.082
+    ]), 3));
+    var antMat = new THREE.LineBasicMaterial({ color: 0x241407, transparent: true, opacity: 0.9 });
+    for (var i = 0; i < 7; i++) {
+      var grp = new THREE.Group();
+      var wl = new THREE.Mesh(wingGeo, wingMat);
+      var wr = new THREE.Mesh(wingGeo, wingMat);
+      wr.scale.x = -1;
+      grp.add(wl); grp.add(wr);
+      grp.add(new THREE.Mesh(bodyGeo, bodyMat));
+      var ab = new THREE.Mesh(abdomenGeo, bodyMat);
+      ab.position.z = -0.030;
+      grp.add(ab);
+      var hd = new THREE.Mesh(headGeo, bodyMat);
+      hd.position.z = 0.026;
+      grp.add(hd);
+      grp.add(new THREE.Line(antGeo, antMat));
+      var hx = rnd(-7.5, 7.5), hz = rnd(-4.5, 12.0);
+      var u = {
+        home: { x: hx, z: hz }, roam: rnd(2.4, 4.6),
+        x: hx, z: hz, tx: hx, tz: hz,
+        y: rnd(0.85, 1.45), speed: rnd(0.32, 0.55),
+        state: 'cruise', timer: rnd(0.5, 2.5),
+        flapPhase: rnd(0, TAU), flapRate: rnd(15, 21),
+        bob: rnd(0, TAU), yaw: rnd(0, TAU), yawTo: rnd(0, TAU),
+        wl: wl, wr: wr
+      };
+      bugTarget(u);
+      grp.userData = u;
+      grp.position.set(u.x, surface(u.x, u.z) + u.y, u.z);
+      scene.add(grp);
+      butterflies.push(grp);
     }
   })();
 
@@ -2239,8 +2309,9 @@ function bootBahga() {
       lanterns[k].light.intensity = nightF * 1.35;
     }
     fireflies.pts.material.opacity = clamp((1 - s.dayUp) * 0.95, 0, 1);
-    for (var b = 0; b < butterflies.length; b++) butterflies[b].material.opacity = clamp(s.dayUp, 0, 1);
-    if (bees) for (var bi = 0; bi < bees.length; bi++) bees[bi].material.opacity = clamp(s.dayUp * 0.95, 0, 1);
+    var bugVis = s.dayUp > 0.15;
+    for (var b = 0; b < butterflies.length; b++) butterflies[b].visible = bugVis;
+    for (var bi = 0; bi < bees.length; bi++) bees[bi].visible = bugVis;
     var isNight = s.dayUp < 0.45;
     document.body.classList.toggle('night', isNight);
     var mt = document.querySelector('meta[name=theme-color]');
@@ -2446,26 +2517,125 @@ function bootBahga() {
   /* ---------------------------------------------------------------- bees */
   var bees = [];
   (function () {
-    var tex = (function () {
-      var g = cv(32), x = g.x;
-      x.fillStyle = 'rgba(0,0,0,0)'; x.fillRect(0, 0, 32, 32);
-      x.fillStyle = '#3a3128'; x.beginPath(); x.ellipse(16, 16, 6, 9, 0, 0, TAU); x.fill();
-      x.fillStyle = '#d9b45a'; x.fillRect(11, 12, 10, 3); x.fillRect(11, 18, 10, 3);
-      var t = new THREE.CanvasTexture(g.c);
-      t.colorSpace = THREE.SRGBColorSpace;
-      return t;
+    var wingT = (function () {
+      var sz = 48, g = cv(sz), x = g.x;
+      x.clearRect(0, 0, sz, sz);
+      var grd = x.createRadialGradient(sz * 0.30, sz * 0.5, 2, sz * 0.30, sz * 0.5, sz * 0.48);
+      grd.addColorStop(0, 'rgba(255,255,255,0.55)');
+      grd.addColorStop(0.55, 'rgba(240,244,250,0.30)');
+      grd.addColorStop(1, 'rgba(240,244,250,0)');
+      x.fillStyle = grd; x.fillRect(0, 0, sz, sz);
+      return tex(g.c, 0);
     })();
-    for (var i = 0; i < 14; i++) {
-      var m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-      m.scale.set(0.075, 0.075, 1);
-      var bx = PLOT_POS[i % PLOT_POS.length][0] + rnd(-1.6, 1.6);
-      var bz = PLOT_POS[i % PLOT_POS.length][1] + rnd(-1.6, 1.6);
-      m.position.set(bx, surface(bx, bz) + rnd(0.35, 0.8), bz);
-      m.userData = { cx: bx, cz: bz, r: rnd(0.4, 1.3), sp: rnd(0.5, 1.2), ph: rnd(0, TAU), y: m.position.y };
-      scene.add(m);
-      bees.push(m);
+    var wingGeo = new THREE.PlaneGeometry(0.038, 0.020);
+    wingGeo.rotateX(-Math.PI / 2);
+    wingGeo.translate(0.019, 0, 0);
+    var wingMat = new THREE.MeshBasicMaterial({ map: wingT, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, depthWrite: false, opacity: 0.55, color: 0xffffff });
+    var segDark = new THREE.SphereGeometry(0.0182, 9, 8); segDark.scale(1, 0.80, 0.85);
+    var segYel = new THREE.SphereGeometry(0.0198, 9, 8); segYel.scale(1, 0.82, 0.80);
+    var segHead = new THREE.SphereGeometry(0.0165, 9, 8); segHead.scale(1, 0.85, 0.95);
+    var bodyMat = new THREE.MeshBasicMaterial({ color: 0x2a2013 });
+    var yelMat = new THREE.MeshBasicMaterial({ color: 0xd8ac4e });
+    for (var i = 0; i < 6; i++) {
+      var grp = new THREE.Group();
+      var wl = new THREE.Mesh(wingGeo, wingMat);
+      var wr = new THREE.Mesh(wingGeo, wingMat);
+      wr.scale.x = -1;
+      grp.add(wl); grp.add(wr);
+      var b1 = new THREE.Mesh(segDark, bodyMat); b1.position.z = -0.016; grp.add(b1);
+      var b2 = new THREE.Mesh(segYel, yelMat); b2.position.z = 0.000; grp.add(b2);
+      var b3 = new THREE.Mesh(segYel, yelMat); b3.position.z = 0.014; grp.add(b3);
+      var b4 = new THREE.Mesh(segHead, bodyMat); b4.position.z = 0.026; grp.add(b4);
+      var px = PLOT_POS[i % PLOT_POS.length][0] + rnd(-1.3, 1.3);
+      var pz = PLOT_POS[i % PLOT_POS.length][1] + rnd(-1.3, 1.3);
+      var u = {
+        home: { x: px, z: pz }, roam: rnd(1.1, 2.0),
+        x: px, z: pz, tx: px, tz: pz,
+        y: rnd(0.34, 0.72), speed: rnd(1.5, 2.3),
+        state: 'hover', timer: rnd(0.2, 0.9),
+        flapPhase: rnd(0, TAU), flapRate: rnd(48, 62),
+        bob: rnd(0, TAU), yaw: rnd(0, TAU), yawTo: rnd(0, TAU),
+        wl: wl, wr: wr
+      };
+      bugTarget(u);
+      grp.userData = u;
+      grp.position.set(u.x, surface(u.x, u.z) + u.y, u.z);
+      scene.add(grp);
+      bees.push(grp);
     }
   })();
+
+  function bugTarget(u) {
+    for (var k = 0; k < 14; k++) {
+      var x = u.home.x + rnd(-u.roam, u.roam), z = u.home.z + rnd(-u.roam, u.roam);
+      if (pondDepth(x, z) > 0.06) continue;
+      if (nearBed(x, z, 0.15)) { /* beds are fine to cross, just not to land in */ }
+      u.tx = x; u.tz = z; return;
+    }
+    u.tx = u.home.x; u.tz = u.home.z;
+  }
+
+  /* wander + pause + dip for butterflies; hover + dart for bees.
+     flap rate rises with height so it never reads as a spinning prop */
+  function updateBugs(dt) {
+    var t = uTime.value, i;
+    for (i = 0; i < butterflies.length; i++) {
+      var g = butterflies[i], u = g.userData;
+      u.timer -= dt;
+      if (u.timer <= 0) {
+        if (u.state === 'cruise') { u.state = 'hover'; u.timer = rnd(0.35, 1.30); }
+        else { u.state = 'cruise'; u.timer = rnd(1.5, 3.8); bugTarget(u); }
+      }
+      var dx = u.tx - u.x, dz = u.tz - u.z, dl = Math.hypot(dx, dz) || 1;
+      if (u.state === 'cruise') {
+        if (dl < 0.18) bugTarget(u);
+        var sp = u.speed * (0.62 + 0.38 * Math.sin(t * 0.85 + u.bob));
+        u.x += (dx / dl) * sp * dt + Math.sin(t * 2.30 + u.bob) * 0.30 * dt;
+        u.z += (dz / dl) * sp * dt + Math.cos(t * 1.90 + u.bob * 1.4) * 0.30 * dt;
+        u.yawTo = Math.atan2(dx, dz);
+      } else {
+        u.x += Math.sin(t * 0.75 + u.bob) * 0.16 * dt;
+        u.z += Math.cos(t * 0.62 + u.bob) * 0.16 * dt;
+      }
+      var overBed = nearBed(u.x, u.z, 0.55);
+      var yNow = u.y + Math.sin(t * 1.05 + u.bob) * 0.17 - (overBed ? 0.34 : 0);
+      var lowF = clamp((1.55 - yNow) / 1.10, 0, 1);
+      u.flapPhase += dt * u.flapRate * (1.0 - 0.42 * lowF);
+      var flap = Math.sin(u.flapPhase);
+      var open = 0.18 + 0.72 * Math.abs(flap);
+      u.wl.rotation.z = open * (flap > 0 ? 1 : -1);
+      u.wr.rotation.z = -u.wl.rotation.z;
+      var dYaw = ((u.yawTo - u.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      u.yaw += dYaw * Math.min(1, dt * 3.2);
+      g.position.set(u.x, surface(u.x, u.z) + yNow, u.z);
+      g.rotation.set(0, u.yaw, Math.sin(u.flapPhase * 0.5) * 0.10);
+    }
+    for (i = 0; i < bees.length; i++) {
+      var bg = bees[i], bu = bg.userData;
+      bu.timer -= dt;
+      if (bu.timer <= 0) {
+        if (bu.state === 'hover') { bu.state = 'dart'; bu.timer = rnd(0.16, 0.34); bugTarget(bu); }
+        else { bu.state = 'hover'; bu.timer = rnd(0.25, 1.10); }
+      }
+      if (bu.state === 'dart') {
+        var bdx = bu.tx - bu.x, bdz = bu.tz - bu.z, bdl = Math.hypot(bdx, bdz) || 1;
+        bu.x += (bdx / bdl) * bu.speed * dt;
+        bu.z += (bdz / bdl) * bu.speed * dt;
+        bu.yawTo = Math.atan2(bdx, bdz);
+      } else {
+        bu.x += Math.sin(t * 9.0 + bu.bob) * 0.05 * dt;
+        bu.z += Math.cos(t * 8.0 + bu.bob) * 0.05 * dt;
+      }
+      bu.flapPhase += dt * bu.flapRate;
+      var bflap = Math.sin(bu.flapPhase);
+      bu.wl.rotation.z = 0.15 + 0.95 * Math.abs(bflap);
+      bu.wr.rotation.z = -bu.wl.rotation.z;
+      var bYaw = ((bu.yawTo - bu.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      bu.yaw += bYaw * Math.min(1, dt * 6.0);
+      bg.position.set(bu.x, surface(bu.x, bu.z) + bu.y + Math.sin(t * 3.1 + bu.bob) * 0.035, bu.z);
+      bg.rotation.set(0, bu.yaw, 0);
+    }
+  }
 
   /* ---------------------------------------------------------------- audio */
   var actx = null, musicGain = null, ambEls = {}, ambTarget = 'breeze', audioOn = true, musicTimer = null;
@@ -2647,22 +2817,7 @@ function bootBahga() {
     }
     fp.needsUpdate = true;
 
-    if (bees) for (var bz2 = 0; bz2 < bees.length; bz2++) {
-      var bu = bees[bz2].userData;
-      var ba2 = uTime.value * bu.sp + bu.ph;
-      bees[bz2].position.set(bu.cx + Math.cos(ba2) * bu.r, bu.y + Math.sin(ba2 * 2.3) * 0.12, bu.cz + Math.sin(ba2) * bu.r);
-    }
-    for (var b = 0; b < butterflies.length; b++) {
-      var u = butterflies[b].userData;
-      u.a += dt * u.sp * 0.5;
-      butterflies[b].position.set(
-        Math.cos(u.a) * u.r + Math.sin(u.a * 3.1) * 0.9,
-        surface(Math.cos(u.a) * u.r, Math.sin(u.a) * u.r) + u.y + Math.sin(u.a * 2.3 + u.ph) * 0.45,
-        Math.sin(u.a) * u.r + Math.cos(u.a * 2.7) * 0.9
-      );
-      var flap = 0.75 + 0.25 * Math.sin(uTime.value * 16 + u.ph);
-      butterflies[b].scale.set(0.22 * flap, 0.19, 1);
-    }
+    updateBugs(dt);
 
     updateDrops(dt);
     promptClock += dt;
