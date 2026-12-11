@@ -2289,8 +2289,8 @@ function bootBahga() {
     skyU.uHor.value.copy(s.hor);
     fogCol.copy(s.hor).lerp(s.top, 0.35);
     scene.fog.color.copy(fogCol);
-    scene.fog.density = lerp(0.016, 0.008, s.dayUp);
-    hemi.intensity = lerp(0.50, 0.72, s.dayUp);
+    scene.fog.density = lerp(0.0125, 0.008, s.dayUp);
+    hemi.intensity = lerp(0.95, 0.72, s.dayUp);
     if (BG.day && BG.night) {
       BG.day.opacity = Math.min(1, Math.max(0, s.dayUp));
       BG.night.opacity = 1 - BG.day.opacity;
@@ -2309,15 +2309,15 @@ function bootBahga() {
       if (LO.glow) LO.glow.material.opacity = 0.9 * litN;
     }
     dappleU.up.value = clamp((s.dayUp - 0.25) / 0.55, 0.0, 1.0);
-    hemi.color.copy(new THREE.Color('#243a5c').lerp(new THREE.Color('#bfe0ff'), s.dayUp));
+    hemi.color.copy(new THREE.Color('#4d72a8').lerp(new THREE.Color('#bfe0ff'), s.dayUp));
     hemi.groundColor.setHex(0x3a4a2a);
     var ang0 = ((hour - 6) / 12) * Math.PI;
     var sunEl = Math.sin(ang0);
     var warm = clamp(1 - Math.max(sunEl, 0) * 1.7, 0, 1);
-    sun.intensity = lerp(0.26, 2.6, s.dayUp) * (1 - warm * 0.3);
+    sun.intensity = lerp(0.44, 2.6, s.dayUp) * (1 - warm * 0.3);
     var dayCol = new THREE.Color('#fff6e6').lerp(new THREE.Color('#ff9a55'), warm * 0.9);
     sun.color.copy(new THREE.Color('#8fa6d8').lerp(dayCol, s.dayUp));
-    fill.intensity = lerp(0.10, 0.26, s.dayUp);
+    fill.intensity = lerp(0.34, 0.26, s.dayUp);
     var ang = ang0;
     var sd = new THREE.Vector3(-Math.cos(ang) * 0.62, Math.max(sunEl, -0.2) * 1.15, -0.42).normalize();
     if (sd.y > 0.72) { sd.y = 0.72; sd.normalize(); }
@@ -2331,7 +2331,7 @@ function bootBahga() {
     moonSprite.position.copy(md).multiplyScalar(150);
     moonSprite.material.opacity = clamp((1 - s.dayUp) * 0.95, 0, 1);
     stars.material.opacity = clamp((1 - s.dayUp) * 1.15 - 0.12, 0, 1);
-    for (var fm = 0; fm < FLOWERMATS.length; fm++) FLOWERMATS[fm].color.setScalar(0.42 + 0.58 * s.dayUp);
+    for (var fm = 0; fm < FLOWERMATS.length; fm++) FLOWERMATS[fm].color.setScalar(0.55 + 0.45 * s.dayUp);
     waterU.uSun.value.copy(sd);
     waterU.uRip.value = 0.32 + 0.68 * s.dayUp;
     waterU.uDeep.value.copy(new THREE.Color('#0a1c26').lerp(new THREE.Color('#0e2a33'), s.dayUp));
