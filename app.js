@@ -359,6 +359,7 @@ function bootBahga() {
     var t = new THREE.CanvasTexture(g.c);
     t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
     t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
     dappleU.tex.value = t;
   })();
   /* canopy mask: dappled light only where trees actually are, so open lawn stays even */
@@ -392,10 +393,10 @@ function bootBahga() {
     sh.fragmentShader = 'varying vec3 vDapW;\nuniform sampler2D uDapple;\nuniform sampler2D uDappleMask;\nuniform float uDappleUp;\nuniform float uDappleT;\n' + sh.fragmentShader;
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
       '#include <map_fragment>\n' +
-      '  vec2 dUv = vDapW.xz * 0.21 + vec2(uDappleT * 0.006, uDappleT * 0.004);\n' +
+      '  vec2 dUv = vDapW.xz * 0.085 + vec2(uDappleT * 0.004, uDappleT * 0.003);\n' +
       '  float dS = texture2D(uDapple, dUv).r;\n' +
       '  float mS = texture2D(uDappleMask, vDapW.xz / 90.0 + 0.5).r;\n' +
-      '  float dF = mix(1.0, 0.22 + 0.78 * dS, clamp(uDappleUp, 0.0, 1.0) * clamp(mS * 1.15, 0.0, 1.0));\n' +
+      '  float dF = mix(1.0, 0.28 + 0.72 * dS, clamp(uDappleUp, 0.0, 1.0) * clamp(mS * 1.25, 0.0, 1.0));\n' +
       '  diffuseColor.rgb *= dF;\n');
   }
 
