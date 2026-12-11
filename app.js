@@ -314,7 +314,9 @@ function bootBahga() {
       '}'
     ].join('\n')
   });
-  var sky = new THREE.Mesh(new THREE.SphereGeometry(220, 32, 20), skyMat);
+  /* the sky needs a fine mesh at the zenith: with 20 height segments the top ring of
+     triangles converges into a visible radial pinch that reads as a vertical streak */
+  var sky = new THREE.Mesh(new THREE.SphereGeometry(220, 64, 48), skyMat);
   scene.add(sky);
 
   var fogCol = new THREE.Color('#dfeaea');
