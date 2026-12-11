@@ -465,7 +465,9 @@ function bootBahga() {
     'plant-tomato': 'plant-tomato', 'plant-basil': 'plant-basil', 'plant-jasmine': 'plant-jasmine',
     'foliage-broad': 'foliage-broad', 'foliage-jacar': 'foliage-jacar',
     'foliage-rose': 'foliage-rose', 'foliage-euca': 'foliage-euca',
-    'tool-dig': 'tool-dig'
+    'tool-dig': 'tool-dig',
+    'leaf-banana': 'leaf-banana', 'fruit-banana': 'fruit-banana', 'leaf-banana-surface': 'leaf-banana-surface', 'stem-banana': 'stem-banana',
+    'fruit-mango': 'fruit-mango', 'foliage-mango': 'foliage-mango'
   };
   function tx(name) { return 'tex/' + (TEX[name] || name) + '.webp'; }
   /* the dig tool is an <img> in the page, so it is pointed at the table too */
@@ -507,7 +509,7 @@ function bootBahga() {
   });
   /* photographic foliage: canopy cut-outs + a seamless leaf interior */
   var FOLIAGE = {};
-  [['broad', 'foliage-broad'], ['jacar', 'foliage-jacar'], ['rose', 'foliage-rose'], ['euca', 'foliage-euca']].forEach(function (p) {
+  [['broad', 'foliage-broad'], ['jacar', 'foliage-jacar'], ['rose', 'foliage-rose'], ['euca', 'foliage-euca'], ['mango', 'foliage-mango']].forEach(function (p) {
     var t = new THREE.TextureLoader().load(tx(p[1]));
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
@@ -950,7 +952,8 @@ function bootBahga() {
   /* ---------------------------------------------------------------- trees */
   var trees = [];          // collision + shadow blobs
   var trunkGeos = [];
-  var leafSets = { broad: [], jacar: [], rose: [], euca: [], inner: [] };
+  var leafSets = { broad: [], jacar: [], rose: [], euca: [], mango: [], inner: [] };
+  var fruitSets = { mango: [] };
 
   function addBranch(list, tips, x, y, z, dir, len, rad, depth, opts) {
     var d = dir.clone().normalize();
@@ -1024,6 +1027,16 @@ function bootBahga() {
         rnd(-0.3, 0.3), rnd(0, TAU), rnd(-0.3, 0.3), isc, isc * 0.8, isc);
       var fv = rnd(0.62, 0.78);
       leafSets.inner.push(setColor(bake(ig, im2), new THREE.Color(fv, fv, fv)));
+    }
+    if (opts.fruit && fruitSets[opts.fruit]) {
+      var fs = fruitSets[opts.fruit];
+      for (var q = 0; q < (opts.fruitN || 8); q++) {
+        var fg2 = new THREE.PlaneGeometry(1, 1);
+        var a2 = rnd(0, TAU), rr2 = spread * rnd(0.72, 1.02);
+        var fm2 = M4(cen.x + Math.cos(a2) * rr2, cen.y + rnd(-0.5, 0.2) * spread, cen.z + Math.sin(a2) * rr2,
+          rnd(-0.25, 0.25), rnd(0, TAU), rnd(-0.25, 0.25), 1.25, 1.25, 1.25);
+        fs.push(setColor(bake(fg2, fm2), new THREE.Color(1, 1, 1)));
+      }
     }
     trees.push({ x: cx, z: cz, r: Math.max(trunkR * 2.6, spread * 0.85), cr: trunkR * 1.9 });
     treeShadows.push({ x: cx, z: cz, r: Math.max(1.5, spread * 1.15) });
@@ -1173,6 +1186,91 @@ function bootBahga() {
   addTree(-7.8, -6.4, mix(TYPE_TALL, { h: 6.6, species: 'jacar', leafScale: 1.0, trunkR: 0.24, cards: 4 }));
   addTree(0.6, -16.4, mix(TYPE_SPREAD, { h: 5.0, species: 'broad', leafScale: 0.95, trunkR: 0.2 }));
 
+  /* ---------------------------------------------------------------- banana + mango */
+  var bananaLeaves = [];
+  var bananaFruit = [];
+  var bananaStems = [];
+
+  /* one banana leaf: a few alpha-cut cards of the painted blade laid along an arch
+     that rises off the stem, bends over and droops past vertical at the tip.
+     Cards are separated so sky shows between the blades. */
+  var BAN_U0 = 0.300, BAN_U1 = 0.700, BAN_V0 = 0.090, BAN_V1 = 0.965;
+  function bananaLeafCards(cx, baseY, cz, a, h0, L, Wd, stemR, out) {
+    var N = 18;
+    var ds = L / N;
+    var dirx = Math.cos(a), dirz = Math.sin(a);
+    var perpx = -dirz, perpz = dirx;
+    var x = cx + dirx * stemR * 0.55, y = baseY + h0, z = cz + dirz * stemR * 0.55;
+    var pts = [];
+    for (var k = 0; k <= N; k++) {
+      var t = k / N;
+      var th = 1.05 - 2.95 * Math.pow(t, 1.55);
+      pts.push({ x: x, y: y, z: z, t: t, th: th });
+      x += dirx * Math.cos(th) * ds; y += Math.sin(th) * ds; z += dirz * Math.cos(th) * ds;
+    }
+    function halfW(t) {
+      return Wd * Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.94 + 0.03)), 0.55) * (1 - 0.42 * t * t);
+    }
+    var pos = [], uvs = [], idx = [];
+    for (var k = 0; k <= N; k++) {
+      var pt = pts[k];
+      var w = halfW(pt.t);
+      var T = new THREE.Vector3(dirx * Math.cos(pt.th), Math.sin(pt.th), dirz * Math.cos(pt.th)).normalize();
+      var P0 = new THREE.Vector3(perpx, 0, perpz);
+      var ang = 0.15 + pt.t * 1.25;
+      var P = P0.clone().multiplyScalar(Math.cos(ang))
+        .add(new THREE.Vector3().crossVectors(T, P0).multiplyScalar(Math.sin(ang)))
+        .add(T.clone().multiplyScalar(T.dot(P0) * (1 - Math.cos(ang))));
+      P.normalize();
+      var Nn = new THREE.Vector3().crossVectors(T, P).normalize();
+      var cup = 0.45 * w;
+      pos.push(pt.x - P.x * w + Nn.x * cup, pt.y - P.y * w + Nn.y * cup, pt.z - P.z * w + Nn.z * cup);
+      pos.push(pt.x + P.x * w + Nn.x * cup, pt.y + P.y * w + Nn.y * cup, pt.z + P.z * w + Nn.z * cup);
+      var vv = BAN_V0 + (BAN_V1 - BAN_V0) * pt.t;
+      uvs.push(BAN_U0, vv, BAN_U1, vv);
+      if (k < N) { var b = k * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    out.push(g.toNonIndexed());
+  }
+
+  function addBanana(cx, cz, opts) {
+    opts = opts || {};
+    var baseY = surface(cx, cz);
+    var h = opts.h || 3.8, stemR = opts.r || 0.095;
+    var lean = opts.lean || 0.03;
+    var g = new THREE.CylinderGeometry(stemR * 0.88, stemR * 1.12, h, 12, 1, false);
+    g.translate(0, h / 2, 0);
+    bananaStems.push(bake(g, M4(cx, baseY, cz, lean, rnd(0, TAU), lean * 0.6, 1, 1, 1)));
+    var n = opts.leaves || 5;
+    for (var i = 0; i < n; i++) {
+      var a = (i / n) * TAU + rnd(-0.10, 0.10);
+      var sh = new THREE.CylinderGeometry(stemR * 1.04, stemR * 1.30, 0.24, 10, 1, false);
+      sh.translate(0, 0.12, 0);
+      bananaStems.push(bake(sh, M4(cx, baseY + h * (0.52 + 0.44 * (i / n)) - 0.06, cz, 0, a, 0, 1, 1, 1)));
+      var h0 = h * (0.52 + 0.44 * (i / n)) + rnd(-0.05, 0.05);
+      var L = h * rnd(0.86, 1.05);
+      var Wd = L * rnd(0.28, 0.34);
+      bananaLeafCards(cx + Math.sin(lean) * h0 * 0.5, baseY, cz, a, h0, L, Wd, stemR, bananaLeaves);
+    }
+    for (var k = 0; k < 0; k++) {
+      var fg = new THREE.PlaneGeometry(1, 1);
+      var fm = M4(cx + rnd(-0.14, 0.14), baseY + h * 0.72, cz + rnd(-0.14, 0.14),
+        rnd(-0.15, 0.15), rnd(0, TAU), rnd(-0.15, 0.15), 0.95, 0.95, 0.95);
+      bananaFruit.push(setColor(bake(fg, fm), new THREE.Color(1, 1, 1)));
+    }
+    trees.push({ x: cx, z: cz, r: 0.5, cr: stemR * 2.4 });
+    treeShadows.push({ x: cx, z: cz, r: h * 0.5 });
+    contactShadows.push({ x: cx, z: cz, r: 0.85, y: baseY });
+  }
+  addBanana(16.0, -6.0, { h: 2.5 });
+  addBanana(13.4, -8.2, { h: 2.1 });
+  addTree(12.5, -2.0, mix(TYPE_SPREAD, { h: 5.6, species: 'mango', leafScale: 1.0, trunkR: 0.24, fruit: 'mango', fruitN: 10 }));
+
   /* bushes */
   (function () {
     var bush = leafSets.broad;
@@ -1246,6 +1344,43 @@ function bootBahga() {
   })();
 
   var leafPalettes = {};
+  (function () {
+    var bt = new THREE.TextureLoader().load(tx('leaf-banana'));
+    bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 4;
+    if (bananaLeaves.length) {
+      var bGeo = mergeAll(bananaLeaves);
+      var bm = new THREE.Mesh(bGeo, new THREE.MeshLambertMaterial({
+        map: bt, side: THREE.DoubleSide, color: 0xffffff, alphaTest: 0.5,
+        transparent: true, depthWrite: true, emissive: new THREE.Color(0x4a5c28)
+      }));
+      bm.frustumCulled = false; bm.receiveShadow = true; scene.add(bm);
+    }
+    if (bananaStems.length) {
+      var stt = new THREE.TextureLoader().load(tx('stem-banana'));
+      stt.colorSpace = THREE.SRGBColorSpace; stt.anisotropy = 4;
+      stt.wrapS = THREE.RepeatWrapping; stt.wrapT = THREE.RepeatWrapping;
+      stt.repeat.set(1, 18);
+      var sm = new THREE.Mesh(mergeAll(bananaStems), new THREE.MeshLambertMaterial({ map: stt }));
+      sm.frustumCulled = false; sm.receiveShadow = true; scene.add(sm);
+    }
+    if (bananaFruit.length) {
+      var ft2 = new THREE.TextureLoader().load(tx('fruit-banana'));
+      ft2.colorSpace = THREE.SRGBColorSpace; ft2.anisotropy = 4;
+      var fm4 = new THREE.Mesh(mergeAll(bananaFruit), new THREE.MeshLambertMaterial({
+        map: ft2, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true, color: 0xffffff
+      }));
+      fm4.frustumCulled = false; scene.add(fm4);
+    }
+  })();
+  Object.keys(fruitSets).forEach(function (key) {
+    if (!fruitSets[key].length) return;
+    var ft = new THREE.TextureLoader().load(tx('fruit-' + key));
+    ft.colorSpace = THREE.SRGBColorSpace; ft.anisotropy = 4;
+    var fm3 = new THREE.Mesh(mergeAll(fruitSets[key]), new THREE.MeshLambertMaterial({
+      map: ft, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true, color: 0xffffff
+    }));
+    fm3.frustumCulled = false; scene.add(fm3);
+  });
   Object.keys(leafSets).forEach(function (key) {
     if (!leafSets[key].length) return;
     var g = mergeAll(leafSets[key]);
