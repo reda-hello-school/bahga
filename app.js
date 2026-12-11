@@ -573,9 +573,9 @@ function bootBahga() {
     for (var ci = 0; ci < pos.length / 3; ci++) {
       var side = ci % 2;
       var f = side === 0 ? 1.0 : 0.80;
-      pcol[ci * 3] = f * (side === 0 ? 1.0 : 0.94);
-      pcol[ci * 3 + 1] = f * (side === 0 ? 1.0 : 1.02);
-      pcol[ci * 3 + 2] = f * (side === 0 ? 1.0 : 0.86);
+      pcol[ci * 3] = f;
+      pcol[ci * 3 + 1] = f * (side === 0 ? 1.0 : 0.99);
+      pcol[ci * 3 + 2] = f * (side === 0 ? 1.0 : 0.95);
     }
     g.setAttribute('color', new THREE.BufferAttribute(pcol, 3));
     g.setIndex(idx);
@@ -840,46 +840,7 @@ function bootBahga() {
     scene.add(mesh);
   });
 
-  /* distant tree line: branching silhouettes, not lollipops */
-  (function () {
-    var geos = [];
-    var palette = ['#33502f', '#2c4630', '#3a5738', '#2a4230', '#405c36'];
-    var up = new THREE.Vector3(0, 1, 0);
-    for (var i = 0; i < 118; i++) {
-      var a = (i / 118) * TAU + rnd(-0.05, 0.05);
-      var r = rnd(30, 78);
-      var x = Math.cos(a) * r, z = Math.sin(a) * r;
-      var y = ground(x, z);
-      var h = rnd(6, 15);
-      var c = new THREE.Color(pick(palette));
-      var trunkH = h * 0.40;
-      var tg = new THREE.CylinderGeometry(0.14, 0.30, trunkH, 5);
-      tg.translate(0, trunkH / 2, 0);
-      geos.push(setColor(bake(tg, M4(x, y, z)), c.clone().multiplyScalar(0.60)));
-      var limbs = rndi(3, 4);
-      for (var k = 0; k < limbs; k++) {
-        var la = (k / limbs) * TAU + rnd(-0.35, 0.35);
-        var ll = h * rnd(0.30, 0.48), lr = rnd(0.09, 0.15);
-        var lg = new THREE.CylinderGeometry(lr * 0.45, lr, ll, 5);
-        lg.translate(0, ll / 2, 0);
-        var dir = new THREE.Vector3(Math.cos(la) * rnd(0.55, 1.0), rnd(1.0, 1.7), Math.sin(la) * rnd(0.55, 1.0)).normalize();
-        var q = new THREE.Quaternion().setFromUnitVectors(up, dir);
-        var m4 = new THREE.Matrix4().makeRotationFromQuaternion(q);
-        m4.setPosition(x, y + trunkH * 0.9, z);
-        geos.push(setColor(bake(lg, m4), c.clone().multiplyScalar(0.68)));
-        var ex = x + dir.x * ll, ey = y + trunkH * 0.9 + dir.y * ll, ez = z + dir.z * ll;
-        for (var c2 = 0; c2 < 3; c2++) {
-          var w = rnd(0.75, 1.35);
-          var bg = new THREE.SphereGeometry(w, 6, 5);
-          geos.push(setColor(bake(bg, M4(ex + rnd(-w * 0.7, w * 0.7), ey + rnd(-w * 0.3, w * 0.8), ez + rnd(-w * 0.7, w * 0.7), 0, 0, 0, 1, 0.78, 1)),
-            c.clone().multiplyScalar(rnd(0.82, 1.06))));
-        }
-      }
-    }
-    var m = new THREE.Mesh(mergeAll(geos), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
-    m.frustumCulled = false;
-    scene.add(m);
-  })();
+  /* the horizon is the photographic backdrop now, so the old silhouette tree line is gone */
 
   buildCanopyMask();
 
@@ -1742,7 +1703,7 @@ function bootBahga() {
     skyU.uHor.value.copy(s.hor);
     fogCol.copy(s.hor).lerp(s.top, 0.35);
     scene.fog.color.copy(fogCol);
-    scene.fog.density = lerp(0.023, 0.016, s.dayUp);
+    scene.fog.density = lerp(0.016, 0.008, s.dayUp);
     hemi.intensity = lerp(0.50, 0.72, s.dayUp);
     if (BG.day && BG.night) {
       BG.day.opacity = Math.min(1, Math.max(0, s.dayUp));
