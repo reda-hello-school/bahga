@@ -1077,9 +1077,10 @@ function bootBahga() {
     img.src = src;
     return t;
   }
+  var FLOWERMATS = [];
   var FLOWER = {
-    daisy: featherTex('tex/flower-daisy.png', 3, 0.1),
-    blossom: featherTex('tex/flower-blossom.png', 3, 0.1)
+    daisy: featherTex('tex/flower-daisy.png', 9, 0.1),
+    blossom: featherTex('tex/flower-blossom.png', 9, 0.1)
   };
   Object.keys(FLOWER).forEach(function (k) { FLOWER[k].colorSpace = THREE.SRGBColorSpace; FLOWER[k].anisotropy = 4; });
   (function () {
@@ -1099,8 +1100,8 @@ function bootBahga() {
     /* bed flowers: a leaf base at the soil line so they are planted, not lollipops */
     for (var b = 0; b < PLOT_POS.length; b++) {
       var bc = PLOT_POS[b];
-      for (var i = 0; i < 10; i++) {
-        var ba = (i / 10) * TAU + rnd(-0.1, 0.1);
+      for (var i = 0; i < 5; i++) {
+        var ba = (i / 5) * TAU + rnd(-0.15, 0.15);
         var br = rnd(0.6, 0.95);
         var x = bc[0] + Math.cos(ba) * br, z = bc[1] + Math.sin(ba) * br;
         if (pondDepth(x, z) > 0.05 || pathDist(x, z) < 1.1) continue;
@@ -1150,10 +1151,11 @@ function bootBahga() {
     Object.keys(sets).forEach(function (key) {
       if (!sets[key].length) return;
       var g = mergeAll(sets[key]);
-      var mat = new THREE.MeshLambertMaterial({
+      var mat = new THREE.MeshBasicMaterial({
         map: FLOWER[key], transparent: true, alphaTest: 0.22,
-        side: THREE.DoubleSide, vertexColors: true, color: 0xffffff
+        side: THREE.DoubleSide, vertexColors: true
       });
+      FLOWERMATS.push(mat);
       var mesh = new THREE.Mesh(g, mat);
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
@@ -2158,6 +2160,7 @@ function bootBahga() {
     moonSprite.position.copy(md).multiplyScalar(150);
     moonSprite.material.opacity = clamp((1 - s.dayUp) * 0.95, 0, 1);
     stars.material.opacity = clamp((1 - s.dayUp) * 1.15 - 0.12, 0, 1);
+    for (var fm = 0; fm < FLOWERMATS.length; fm++) FLOWERMATS[fm].color.setScalar(0.42 + 0.58 * s.dayUp);
     waterU.uSun.value.copy(sd);
     waterU.uRip.value = 0.32 + 0.68 * s.dayUp;
     waterU.uDeep.value.copy(new THREE.Color('#0a1c26').lerp(new THREE.Color('#0e2a33'), s.dayUp));
