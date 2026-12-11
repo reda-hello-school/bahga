@@ -583,13 +583,14 @@ function bootBahga() {
   var BG = { day: null, night: null };
   (function () {
     var geo = new THREE.CylinderGeometry(155, 155, 150, 96, 1, true);
-    function mk(src, rep, repY, offY) {
+    function mk(src, rep, repY, offY, offX) {
       var t = new THREE.TextureLoader().load(src);
       t.colorSpace = THREE.SRGBColorSpace;
       t.wrapS = THREE.RepeatWrapping;
       t.wrapT = THREE.ClampToEdgeWrapping;
       t.repeat.set(rep, repY || 1);
       t.offset.y = offY || 0;
+      t.offset.x = offX || 0;
       t.anisotropy = 4;
       return t;
     }
@@ -608,8 +609,8 @@ function bootBahga() {
       x.fillStyle = g; x.fillRect(0, 0, 4, 256);
       return new THREE.CanvasTexture(c);
     })();
-    var mDay = new THREE.MeshBasicMaterial({ map: mk(tx('bg-day'), 2, 1.15, -0.068), side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false, fog: false });
-    var mNight = new THREE.MeshBasicMaterial({ map: mk(tx('bg-night'), 2, 1.15, -0.068), side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    var mDay = new THREE.MeshBasicMaterial({ map: mk(tx('bg-day'), 2, 1.15, -0.068, 0.25), side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false, fog: false });
+    var mNight = new THREE.MeshBasicMaterial({ map: mk(tx('bg-night'), 2, 1.15, -0.068, 0.25), side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false });
     var d1 = new THREE.Mesh(geo, mDay);
     d1.position.y = 6.5; d1.renderOrder = -6; d1.frustumCulled = false;
     scene.add(d1);
