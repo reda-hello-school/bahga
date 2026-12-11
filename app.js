@@ -3322,10 +3322,9 @@ function bootBahga() {
   }, 900);
 
   /* ---------------------------------------------------------------- boot */
-  if (store.d.pos) {
-    view.x = store.d.pos.x; view.z = store.d.pos.z;
-    if (typeof store.d.pos.yaw === 'number') view.yaw = store.d.pos.yaw;
-  }
+  /* the view always opens on the approved frame: x 3.05, z 13.4, yaw 0, pitch -0.10.
+     a saved position is deliberately not restored - she should open on the picture she
+     agreed to, not on wherever she last stopped walking. plots and watered still persist. */
   if (store.d.muted) {
     audioOn = false;
     $('#mute').classList.add('off');
