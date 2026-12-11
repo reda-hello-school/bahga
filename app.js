@@ -175,6 +175,7 @@ function bootBahga() {
     grd.addColorStop(0, 'rgba(255,206,140,0.95)');
     grd.addColorStop(0.35, 'rgba(255,186,110,0.45)');
     grd.addColorStop(0.7, 'rgba(255,170,90,0.14)');
+    grd.addColorStop(0.82, 'rgba(255,160,80,0.05)');
     grd.addColorStop(1, 'rgba(255,160,80,0)');
     x.fillStyle = grd; x.fillRect(0, 0, 256, 256);
     var t = new THREE.CanvasTexture(g.c);
@@ -562,6 +563,16 @@ function bootBahga() {
     }
     var mDay = new THREE.MeshBasicMaterial({ map: mk(tx('bg-day')), side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false, fog: false });
     var mNight = new THREE.MeshBasicMaterial({ map: mk(tx('bg-night')), side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    /* the painting lightens towards its lower edge; grade that back down in the material so
+       the night sky darkens evenly towards the horizon instead of ending on a bright band */
+    mNight.onBeforeCompile = function (sh2) {
+      sh2.vertexShader = 'varying float vSkyY;\n' + sh2.vertexShader;
+      sh2.vertexShader = sh2.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n  vSkyY = (modelMatrix * vec4(transformed,1.0)).y;');
+      sh2.fragmentShader = 'varying float vSkyY;\n' + sh2.fragmentShader;
+      sh2.fragmentShader = sh2.fragmentShader.replace('#include <map_fragment>',
+        '#include <map_fragment>\n  diffuseColor.rgb *= mix(0.52, 1.0, smoothstep(-2.0, 46.0, vSkyY));');
+    };
     var d1 = new THREE.Mesh(geo, mDay);
     d1.position.y = CY; d1.renderOrder = -6; d1.frustumCulled = false;
     scene.add(d1);
@@ -678,8 +689,10 @@ function bootBahga() {
     return t;
   }
   (function () {
-    var N = 260, half = 0.92;
-    var pos = new Float32Array((N + 1) * 2 * 3), uv = new Float32Array((N + 1) * 2 * 2), idx = [];
+    /* the ribbon is sampled right across its width and sits on the highest ground it
+       covers, so the lawn underneath can never poke up through the sand */
+    var N = 260, half = 0.92, C = 7;
+    var pos = new Float32Array((N + 1) * C * 3), uv = new Float32Array((N + 1) * C * 2), idx = [];
     var pts = pathCurve.getSpacedPoints(N);
     var len = 0;
     for (var i = 0; i <= N; i++) {
@@ -690,16 +703,24 @@ function bootBahga() {
       var nx = -tz, nz = tx;
       if (i > 0) len += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z);
       var w = half * (1 + 0.12 * Math.sin(i * 0.4));
-      for (var s = 0; s < 2; s++) {
-        var sg = s === 0 ? -1 : 1;
+      var top = -1e9;
+      for (var si = 0; si < C; si++) {
+        var sgi = (si / (C - 1)) * 2 - 1;
+        var sy = surface(p.x + nx * w * sgi, p.z + nz * w * sgi);
+        if (sy > top) top = sy;
+      }
+      for (var s = 0; s < C; s++) {
+        var sg = (s / (C - 1)) * 2 - 1;
         var x = p.x + nx * w * sg, z = p.z + nz * w * sg;
-        var o = (i * 2 + s);
-        pos[o * 3] = x; pos[o * 3 + 1] = surface(x, z) + 0.045; pos[o * 3 + 2] = z;
-        uv[o * 2] = s; uv[o * 2 + 1] = len / 4.2;
+        var o = (i * C + s);
+        pos[o * 3] = x; pos[o * 3 + 1] = top + 0.055; pos[o * 3 + 2] = z;
+        uv[o * 2] = s / (C - 1); uv[o * 2 + 1] = len / 4.2;
       }
       if (i < N) {
-        var a = i * 2, b = i * 2 + 1, c = i * 2 + 2, d = i * 2 + 3;
-        idx.push(a, b, c, b, d, c);
+        for (var kk = 0; kk < C - 1; kk++) {
+          var a = i * C + kk, b = a + 1, c = a + C, d = c + 1;
+          idx.push(a, b, c, b, d, c);
+        }
       }
     }
     var g = new THREE.BufferGeometry();
@@ -707,8 +728,8 @@ function bootBahga() {
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     var pcol = new Float32Array(pos.length);
     for (var ci = 0; ci < pos.length / 3; ci++) {
-      var side = ci % 2;
-      var f = side === 0 ? 1.0 : 0.80;
+      var side = ci % 7;
+      var f = 1.0 - 0.20 * Math.abs(side - 3) / 3;
       pcol[ci * 3] = f;
       pcol[ci * 3 + 1] = f;
       pcol[ci * 3 + 2] = f;
@@ -721,6 +742,18 @@ function bootBahga() {
     var m = new THREE.Mesh(g, mat);
     m.renderOrder = 1;
     scene.add(m);
+  })();
+
+  /* the lawn dips a touch under the path, so the sand always sits proud of it */
+  (function () {
+    var pos = groundGeo.attributes.position;
+    for (var i = 0; i < pos.count; i++) {
+      var x = pos.getX(i), z = pos.getZ(i);
+      var d = pathDist(x, z);
+      if (d < 1.45) pos.setY(i, pos.getY(i) - 0.07 * (1 - smoothstep(0.90, 1.45, d)));
+    }
+    pos.needsUpdate = true;
+    groundGeo.computeVertexNormals();
   })();
 
   var PATH_SAMPLES = null;
@@ -773,7 +806,7 @@ function bootBahga() {
       if (pondDepth(bx, bz) > 0.12) continue;
       if (nearBed(bx, bz, 0.92)) continue;
       var pd = pathDist(bx, bz);
-      if (pd < 1.35) continue;
+      if (pd < 1.45) continue;
       var dSpawn = Math.hypot(bx - 3.05, bz - 13.4);
       if (dSpawn < 6 && Math.random() < 0.8 * (1 - dSpawn / 6)) continue;
       var gy = surface(bx, bz) - 0.02;
@@ -815,7 +848,7 @@ function bootBahga() {
     for (var cv2 = 0; cv2 < 1900; cv2++) {
       var ca2 = rnd(0, TAU), cr2 = 26 * Math.pow(Math.random(), 0.55);
       var cxp = Math.cos(ca2) * cr2, czp = Math.sin(ca2) * cr2;
-      if (pondDepth(cxp, czp) > 0.12 || nearBed(cxp, czp, 0.8) || pathDist(cxp, czp) < 1.2) continue;
+      if (pondDepth(cxp, czp) > 0.12 || nearBed(cxp, czp, 0.8) || pathDist(cxp, czp) < 1.45) continue;
       var dS2 = Math.hypot(cxp - 3.05, czp - 13.4);
       if (dS2 < 5 && Math.random() < 0.8 * (1 - dS2 / 5)) continue;
       var cgy = surface(cxp, czp) - 0.02;
@@ -1335,6 +1368,7 @@ function bootBahga() {
       '  float wave=(a1+a2+a3*0.6)/2.6;',
       '  float skyf=clamp(0.46+0.44*fres+0.22*wave*uRip,0.0,1.0);',
       '  vec3 col=mix(uDeep,uSky,skyf);',
+      '  col*=1.0+0.07*sin(vW.x*0.75+t*0.19)+0.05*sin(vW.z*1.05-t*0.23)+0.035*sin((vW.x-vW.z)*1.6+t*0.31);',
       '  col=mix(col,uShallow,clamp(0.16+0.26*wave,0.0,0.5)*(1.0-fres));',
       '  float dEdge=uRadius-length(vL);',
       '  float shore=1.0-smoothstep(0.0,0.62,dEdge);',
@@ -1354,12 +1388,69 @@ function bootBahga() {
   });
   var WATER_Y = 0;
   (function () {
-    WATER_Y = surface(POND.x, POND.z) + 0.62;
+    WATER_Y = surface(POND.x, POND.z) + 0.33;
     waterU.uRadius.value = POND.r + 0.35;
-    var w = new THREE.Mesh(new THREE.CircleGeometry(POND.r + 0.35, 56), waterMat);
+    var w = new THREE.Mesh(new THREE.CircleGeometry(POND.r + 1.6, 72), waterMat);
     w.rotation.x = -Math.PI / 2;
     w.position.set(POND.x, WATER_Y, POND.z);
     scene.add(w);
+    /* painted shore: a band of wet earth and mossy fringe dropped onto the basin wall, so the
+       water meets the grass on a brush edge instead of a cut circle */
+    (function () {
+      var g2 = cv(256), x2 = g2.x;
+      x2.clearRect(0, 0, 256, 256);
+      var grd2 = x2.createLinearGradient(0, 0, 0, 256);
+      grd2.addColorStop(0.00, 'rgba(46,38,28,0.94)');
+      grd2.addColorStop(0.30, 'rgba(62,54,36,0.92)');
+      grd2.addColorStop(0.58, 'rgba(74,76,42,0.78)');
+      grd2.addColorStop(0.82, 'rgba(84,96,50,0.34)');
+      grd2.addColorStop(1.00, 'rgba(92,104,56,0)');
+      x2.fillStyle = grd2; x2.fillRect(0, 0, 256, 256);
+      var tones = ['#4a4030', '#5d6b3a', '#3c3324', '#6b7a44', '#7d6a4a'];
+      for (var bi = 0; bi < 190; bi++) {
+        var bx2 = rnd(0, 256), by2 = Math.pow(Math.random(), 1.5) * 210, br2 = rnd(2, 10);
+        x2.globalAlpha = rnd(0.10, 0.30);
+        x2.fillStyle = pick(tones);
+        for (var wi = -1; wi <= 1; wi++) {
+          x2.beginPath(); x2.arc(bx2 + wi * 256, by2, br2, 0, TAU); x2.fill();
+        }
+      }
+      x2.globalAlpha = 1;
+      var st2 = new THREE.CanvasTexture(g2.c);
+      st2.colorSpace = THREE.SRGBColorSpace;
+      st2.wrapS = THREE.RepeatWrapping; st2.wrapT = THREE.ClampToEdgeWrapping;
+      st2.anisotropy = 4;
+      var A = 120, RINGS = 6, R0 = POND.r + 0.10, R1 = POND.r + 1.70;
+      var sPos = [], sUv = [], sIdx = [];
+      for (var ai = 0; ai <= A; ai++) {
+        var an = (ai / A) * TAU;
+        for (var ri = 0; ri <= RINGS; ri++) {
+          var tt = ri / RINGS;
+          var wob = 1 + 0.040 * Math.sin(an * 3 + 0.7) + 0.022 * Math.sin(an * 7 + 2.1);
+          var rr2 = (R0 + (R1 - R0) * tt) * wob;
+          var sx = POND.x + Math.cos(an) * rr2, sz = POND.z + Math.sin(an) * rr2;
+          sPos.push(sx, surface(sx, sz) + 0.045, sz);
+          sUv.push(ai / A, tt);
+        }
+      }
+      for (var ai2 = 0; ai2 < A; ai2++) {
+        for (var ri2 = 0; ri2 < RINGS; ri2++) {
+          var p0 = ai2 * (RINGS + 1) + ri2, p1 = p0 + 1, p2 = p0 + (RINGS + 1), p3 = p2 + 1;
+          sIdx.push(p0, p2, p1, p1, p2, p3);
+        }
+      }
+      var sg2 = new THREE.BufferGeometry();
+      sg2.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+      sg2.setAttribute('uv', new THREE.Float32BufferAttribute(sUv, 2));
+      sg2.setIndex(sIdx);
+      sg2.computeVertexNormals();
+      var sm2 = new THREE.Mesh(sg2, new THREE.MeshLambertMaterial({
+        map: st2, transparent: true, depthWrite: false, side: THREE.DoubleSide
+      }));
+      sm2.renderOrder = 1;
+      sm2.frustumCulled = false;
+      scene.add(sm2);
+    })();
     /* lily pads: a handful, clumped near the shore, feathered rim with a pad notch,
        each sitting in its own soft shadow in the water instead of on top of it */
     var padTex = (function () {
@@ -1509,11 +1600,21 @@ function bootBahga() {
       g.position.set(x, y, z);
       if (spots[i][2] !== undefined) g.rotation.y = spots[i][2];
       scene.add(g);
-      var pool = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), new THREE.MeshBasicMaterial({
+      /* the pool is a soft glow laid on the lawn, sampled on a grid and dropped onto the
+         terrain, so a fold in the ground can never cut a straight edge across it */
+      var pgeo = new THREE.PlaneGeometry(4.2, 4.2, 10, 10);
+      pgeo.rotateX(-Math.PI / 2);
+      (function (pg, cx, cz, cy) {
+        var pp = pg.attributes.position;
+        for (var vi = 0; vi < pp.count; vi++) {
+          pp.setY(vi, surface(cx + pp.getX(vi), cz + pp.getZ(vi)) + 0.035 - cy);
+        }
+        pg.computeVertexNormals();
+      })(pgeo, x, z, y);
+      var pool = new THREE.Mesh(pgeo, new THREE.MeshBasicMaterial({
         map: warmPoolTex(), transparent: true, depthWrite: false, opacity: 0, blending: THREE.AdditiveBlending
       }));
-      pool.rotation.x = -Math.PI / 2;
-      pool.position.set(x, y + 0.04, z);
+      pool.position.set(x, y, z);
       pool.renderOrder = 3;
       pool.frustumCulled = false;
       scene.add(pool);
