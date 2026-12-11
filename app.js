@@ -14,6 +14,10 @@ function bootBahga() {
   function safePlay(el) {
     try { var pr = el.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { }
   }
+  /* resume() returns a promise too, and a rejected one used to paint the red banner */
+  function safeResume(ac) {
+    try { var pr = ac.resume(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { }
+  }
 
   var TAU = Math.PI * 2;
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -3052,7 +3056,7 @@ function bootBahga() {
       try { safePlay(birdsDay); } catch (e) {}
       try { safePlay(birdsNight); } catch (e) {}
     }
-    if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+    if (actx) { if (actx.state === 'suspended') safeResume(actx); return; }
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     actx = new AC();
