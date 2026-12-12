@@ -68,10 +68,16 @@ function bootBahga() {
       + 0.05 * Math.sin(x * 1.4) * Math.cos(z * 1.1);
   }
   var POND = { x: -1.5, z: -1.0, r: 3.5 };
+  var PATH_MAT = null;
   var PLOT_POS = [
     [5.2, 11.6], [5.2, 9.4], [5.2, 7.2], [5.2, 5.0],
     [6.9, 11.6], [6.9, 9.4], [6.9, 7.2], [6.9, 5.0]
   ];
+  /* terracotta planters: a visual invitation, not a gate - open ground is plantable too */
+  var POT_POS = [
+    [4.40, 11.00], [4.62, 9.35], [4.38, 7.70], [4.60, 6.05], [4.38, 4.60]
+  ];
+  var DIG_MAX = 16;
   function nearBed(x, z, r) {
     for (var i = 0; i < PLOT_POS.length; i++) {
       if (Math.hypot(x - PLOT_POS[i][0], z - PLOT_POS[i][1]) < r) return true;
@@ -772,6 +778,7 @@ function bootBahga() {
     g.computeVertexNormals();
     var mat = new THREE.MeshLambertMaterial({ map: PHOTO.path2 || PHOTO.path || pathTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, alphaMap: pathAlphaTex(), vertexColors: true });
     mat.color.setHex(0xffffff);
+    PATH_MAT = mat;
     var m = new THREE.Mesh(g, mat);
     m.renderOrder = 1;
     scene.add(m);
@@ -1467,6 +1474,7 @@ function bootBahga() {
     return t;
   }
   var FLOWERMATS = [];
+  var PLANT_CARDS = {}, PLANT_GREEN_TEX = null;
   var FLOWER = {
     daisy: featherTex(tx('flower-daisy'), 5, 0.1),
     blossom: featherTex(tx('flower-blossom'), 5, 0.1)
@@ -1484,6 +1492,7 @@ function bootBahga() {
       t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
       CARD[k] = t;
     });
+    PLANT_CARDS = CARD; PLANT_GREEN_TEX = leafTex;
     var cols = ['#ffffff', '#fff6fb', '#fdf4ff', '#fffdf2', '#f4f8ff'];
     function leaves(x, y, z, sc, card) {
       var bucket = leafGeos[card || 'green'] || leafGeos.green;
@@ -1497,16 +1506,16 @@ function bootBahga() {
     for (var b = 0; b < PLOT_POS.length; b++) {
       var bc = PLOT_POS[b];
       for (var i = 0; i < 5; i++) {
-        var ba = (i / 5) * TAU + rnd(-0.15, 0.15);
-        var br = rnd(0.6, 0.95);
+        var ba = (i / 5) * TAU + rnd(-0.35, 0.35);
+        var br = rnd(0.12, 0.46);
         var x = bc[0] + Math.cos(ba) * br, z = bc[1] + Math.sin(ba) * br;
         if (pondDepth(x, z) > 0.05 || pathDist(x, z) < 1.1) continue;
         var y = surface(x, z);
-        var hh = rnd(0.14, 0.26);
+        var hh = rnd(0.11, 0.19);
         var kind = RNG() < 0.62 ? 'daisy' : 'blossom';
         var geos = sets[kind];
         var tint = new THREE.Color(pick(cols));
-        var s = rnd(0.10, 0.17);
+        var s = rnd(0.13, 0.20);
         var st = new THREE.PlaneGeometry(0.018, hh);
         st.translate(0, hh / 2, 0);
         geos.push(setColor(bake(st, M4(x, y, z, 0, rnd(0, TAU), 0)), new THREE.Color('#6d8c4e')));
@@ -1517,6 +1526,52 @@ function bootBahga() {
         }
       }
     }
+    /* bed fill: the beds read as soil with a few flowers stuck in it. Each bed gets a low
+       ground-cover mass and a few more heads. Local roll only - the shared RNG stream is
+       left exactly where it was, so nothing else in the garden moves by a millimetre. */
+    (function bedFill() {
+      var sd = 20251212;
+      function L(a, b) {
+        sd = (sd + 0x6D2B79F5) | 0;
+        var t = Math.imul(sd ^ sd >>> 15, 1 | sd);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return a + (((t ^ t >>> 14) >>> 0) / 4294967296) * (b - a);
+      }
+      function leavesL(x, y, z, sc, card) {
+        var bucket = leafGeos[card] || leafGeos.green;
+        for (var lf = 0; lf < 3; lf++) {
+          var lg = new THREE.PlaneGeometry(sc * L(0.9, 1.5), sc * L(0.5, 0.9));
+          bucket.push(setColor(bake(lg, M4(x + L(-0.05, 0.05), y + sc * 0.22, z + L(-0.05, 0.05), -0.95, L(0, TAU), 0)), new THREE.Color(1, 1, 1)));
+        }
+      }
+      for (var bb = 0; bb < PLOT_POS.length; bb++) {
+        var bx2 = PLOT_POS[bb][0], bz2 = PLOT_POS[bb][1], ii;
+        /* ground cover across the soil so the bed is planted, not bare earth */
+        for (ii = 0; ii < 26; ii++) {
+          var gx = bx2 + L(-0.53, 0.53), gz = bz2 + L(-0.53, 0.53);
+          leavesL(gx, surface(gx, gz) + 0.045, gz, L(0.10, 0.175), L(0, 1) < 0.55 ? 'broad' : 'green');
+        }
+        /* extra heads, low and inside the frame */
+        for (ii = 0; ii < 6; ii++) {
+          var a2 = L(0, TAU), r2 = L(0.08, 0.46);
+          var x2 = bx2 + Math.cos(a2) * r2, z2 = bz2 + Math.sin(a2) * r2;
+          var y2 = surface(x2, z2) + 0.04;
+          var hh2 = L(0.10, 0.17);
+          var kd = L(0, 1) < 0.62 ? 'daisy' : 'blossom';
+          var gs2 = sets[kd];
+          var st2 = new THREE.PlaneGeometry(0.018, hh2);
+          st2.translate(0, hh2 / 2, 0);
+          gs2.push(setColor(bake(st2, M4(x2, y2, z2, 0, L(0, TAU), 0)), new THREE.Color('#6d8c4e')));
+          leavesL(x2, y2, z2, L(0.12, 0.19), kd === 'daisy' ? 'broad' : 'flowering');
+          var tint2 = new THREE.Color(cols[Math.floor(L(0, cols.length))]);
+          for (var fk2 = 0; fk2 < 2; fk2++) {
+            var fs2 = L(0.11, 0.17);
+            gs2.push(setColor(bake(new THREE.PlaneGeometry(fs2, fs2), M4(x2, y2 + hh2, z2, L(-0.3, 0.3), fk2 * Math.PI / 2 + L(-0.35, 0.35), 0)), tint2));
+          }
+        }
+      }
+    })();
+
     /* wildflowers: three real clumps, a handful each, clear of paths and bed frames, no overlaps */
     var placed = [];
     var clumps = [[-1.6, 6.2], [6.6, 0.8], [-7.2, 8.6]];
@@ -2166,12 +2221,12 @@ function bootBahga() {
 
   /* ================================================================ seeds */
   var SEEDS = [
-    { id: 'rose', name: 'ورد', sub: 'بلوم أحمر', bloom: '#d2405c', leaf: '#3d6b30', h: 0.95, type: 'bush' },
-    { id: 'jasmine', name: 'ياسمين', sub: 'نجوم بيضة وريحة', bloom: '#f6f2df', leaf: '#4a7a3c', h: 1.30, type: 'climber' },
-    { id: 'basil', name: 'ريحان', sub: 'ورق غامق وريحة', bloom: '#e9e5c6', leaf: '#2c5528', h: 0.60, type: 'bush' },
-    { id: 'mint', name: 'نعناع', sub: 'بينتشر على الأرض', bloom: '#dfe6cf', leaf: '#3f7a45', h: 0.38, type: 'spread' },
-    { id: 'tomato', name: 'طماطم', sub: 'حمرا بعد يومين', bloom: '#e8b93a', leaf: '#42703a', h: 1.15, type: 'vine' },
-    { id: 'sunflower', name: 'عبّاد الشمس', sub: 'طويل وبص على الشمس', bloom: '#f0c235', leaf: '#4c7a35', h: 1.65, type: 'tall' }
+    { id: 'rose', name: 'ورد', sub: 'بلوم أحمر', bloom: '#d2405c', leaf: '#3d6b30', h: 0.95, type: 'bush', card: 'flowering', flower: 'blossom' },
+    { id: 'jasmine', name: 'ياسمين', sub: 'نجوم بيضة وريحة', bloom: '#f6f2df', leaf: '#4a7a3c', h: 1.30, type: 'climber', card: 'flowering', flower: 'blossom' },
+    { id: 'basil', name: 'ريحان', sub: 'ورق غامق وريحة', bloom: '#e9e5c6', leaf: '#2c5528', h: 0.60, type: 'bush', card: 'broad', flower: 'blossom' },
+    { id: 'mint', name: 'نعناع', sub: 'بينتشر على الأرض', bloom: '#dfe6cf', leaf: '#3f7a45', h: 0.38, type: 'spread', card: 'green', flower: 'blossom' },
+    { id: 'tomato', name: 'طماطم', sub: 'حمرا بعد يومين', bloom: '#e8b93a', leaf: '#42703a', h: 1.15, type: 'vine', card: 'narrow', flower: 'daisy' },
+    { id: 'sunflower', name: 'عبّاد الشمس', sub: 'طويل وبص على الشمس', bloom: '#f0c235', leaf: '#4c7a35', h: 1.65, type: 'tall', card: 'broad', flower: 'daisy' }
   ];
   var STAGE_AT = [0, 5, 14, 26, 40];       // effective growth hours per stage
   var STAGE_NAME = ['بذرة', 'برعم صغير', 'نبتة', 'براعم', 'مزهرة'];
@@ -2179,6 +2234,7 @@ function bootBahga() {
   /* ================================================================ soil beds */
   var PLOTS = PLOT_POS;
   var plotMeshes = [], plotRing = null, plots = [];
+  var SOIL_EMPTY = null, SOIL_DUG = null, DIG_GEO = null, DIG_MAT = null, digSpot = null;
 
   function soilTex() {
     var g = cv(256), x = g.x;
@@ -2204,6 +2260,7 @@ function bootBahga() {
     var dugMap = PHOTO.soil || soilMap;
     var matEmpty = new THREE.MeshLambertMaterial({ map: soilMap, color: 0xf4ece0, bumpMap: soilMap, bumpScale: 0.34, vertexColors: true });
     var matDug = new THREE.MeshLambertMaterial({ map: dugMap, color: 0xc9b49a, bumpMap: dugMap, bumpScale: 0.44, vertexColors: true });
+    SOIL_EMPTY = matEmpty; SOIL_DUG = matDug;
     for (var i = 0; i < PLOTS.length; i++) {
       var x = PLOTS[i][0], z = PLOTS[i][1], y = surface(x, z);
       var g = new THREE.PlaneGeometry(1.24, 1.24, 9, 9);
@@ -2243,6 +2300,51 @@ function bootBahga() {
     var edgeMesh = new THREE.Mesh(mergeAll(edges), new THREE.MeshLambertMaterial({ vertexColors: true }));
     edgeMesh.castShadow = true; edgeMesh.receiveShadow = true;
     scene.add(edgeMesh);
+    /* terracotta pots: shared geometry, one merged mesh, one material. Their soil is a
+       plot like any other, so a pot is plantable - but so is any open ground. */
+    var potGeos = [], POT_R = 0.185, POT_H = 0.215;
+    var potT = (function () {
+      var g = cv(128), x = g.x, sd = 771103;
+      function L(a, b) {
+        sd = (sd + 0x6D2B79F5) | 0;
+        var t = Math.imul(sd ^ sd >>> 15, 1 | sd);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return a + (((t ^ t >>> 14) >>> 0) / 4294967296) * (b - a);
+      }
+      x.fillStyle = '#96604a'; x.fillRect(0, 0, 128, 128);
+      var cc = ['#a06a52', '#7f4a36', '#8d5742', '#7a4230', '#a9745c', '#6f3a28'];
+      for (var i = 0; i < 2600; i++) {
+        x.fillStyle = cc[Math.floor(L(0, cc.length))];
+        x.globalAlpha = L(0.16, 0.5);
+        x.fillRect(L(0, 128), L(0, 128), L(1, 3), L(1, 3));
+      }
+      x.globalAlpha = 1;
+      for (var r = 0; r < 10; r++) {
+        x.strokeStyle = 'rgba(70,36,24,.20)'; x.lineWidth = L(0.6, 1.6);
+        var yy = L(0, 128);
+        x.beginPath(); x.moveTo(0, yy); x.lineTo(128, yy + L(-2, 2)); x.stroke();
+      }
+      var t = tex(g.c, 1);
+      return t;
+    })();
+    for (var q = 0; q < POT_POS.length; q++) {
+      var qx = POT_POS[q][0], qz = POT_POS[q][1], qy = surface(qx, qz);
+      potGeos.push(setColor(bake(new THREE.CylinderGeometry(POT_R, POT_R * 0.66, POT_H, 16, 1),
+        M4(qx, qy + POT_H / 2, qz)), new THREE.Color('#ffffff')));
+      potGeos.push(setColor(bake(new THREE.CylinderGeometry(POT_R * 1.13, POT_R * 1.03, 0.05, 16, 1),
+        M4(qx, qy + POT_H - 0.010, qz)), new THREE.Color('#ffffff')));
+      var sgeo = new THREE.CircleGeometry(POT_R * 0.90, 12);
+      sgeo.rotateX(-Math.PI / 2);
+      var sm = new THREE.Mesh(sgeo, matEmpty);
+      sm.position.set(qx, qy + POT_H - 0.048, qz);
+      sm.receiveShadow = true;
+      scene.add(sm);
+      plots.push({ id: 't' + q, x: qx, z: qz, y: qy + POT_H - 0.05, mesh: sm, matDug: matDug, matEmpty: matEmpty, plant: null, pot: true });
+      plotMeshes.push(sm);
+    }
+    var potMesh = new THREE.Mesh(mergeAll(potGeos), new THREE.MeshLambertMaterial({ map: potT, vertexColors: true }));
+    potMesh.castShadow = true; potMesh.receiveShadow = true;
+    scene.add(potMesh);
     // highlight ring for the bed you are standing at
     var ringGeo = new THREE.RingGeometry(0.78, 0.92, 24);
     ringGeo.rotateX(-Math.PI / 2);
@@ -2252,77 +2354,227 @@ function bootBahga() {
   })();
 
   /* ================================================================ plant shapes */
-  function leafQuad(len, wid, col, rx, ry, x, y, z) {
-    var g = new THREE.PlaneGeometry(wid, len);
+  /* ---------------------------------------------------------------- plant shapes
+     Once she can dig anywhere, every plant is seen from about 1.25 m, so the shape has to
+     hold up close: photographic leaf cards that taper and curl, a real bloom card instead
+     of spheres, and stems that actually carry them. */
+  var PLANT_LEAF_MATS = {}, PLANT_BLOOM_MATS = {}, PLANT_SPRIG_MATS = {}, SPRIG_TEX = null;
+
+  /* try a texture file, and say so quietly if it is not there yet */
+  function texTry(name, ok, fail) {
+    new THREE.TextureLoader().load(tx(name), function (t) {
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      ok(t);
+    }, undefined, function () { if (fail) fail(); });
+  }
+
+  function sprigTex() {
+    if (!SPRIG_TEX) {
+      SPRIG_TEX = new THREE.Texture();
+      texTry('sprig', function (t) { SPRIG_TEX = t; Object.keys(PLANT_SPRIG_MATS).forEach(function (k) { PLANT_SPRIG_MATS[k].map = t; PLANT_SPRIG_MATS[k].needsUpdate = true; }); }, null);
+    }
+    return SPRIG_TEX;
+  }
+
+  /* one shared sprig texture, with a per-seed override at tex/sprig-<seed>.webp */
+  function plantSprigMat(seedId) {
+    if (!PLANT_SPRIG_MATS[seedId]) {
+      PLANT_SPRIG_MATS[seedId] = new THREE.MeshLambertMaterial({
+        map: sprigTex(), transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true
+      });
+      texTry('sprig-' + seedId, function (t) { PLANT_SPRIG_MATS[seedId].map = t; PLANT_SPRIG_MATS[seedId].needsUpdate = true; }, null);
+    }
+    return PLANT_SPRIG_MATS[seedId];
+  }
+
+  function plantLeafMat(card) {
+    if (!PLANT_LEAF_MATS[card]) {
+      PLANT_LEAF_MATS[card] = new THREE.MeshLambertMaterial({
+        map: card === 'green' ? PLANT_GREEN_TEX : PLANT_CARDS[card],
+        transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true
+      });
+    }
+    return PLANT_LEAF_MATS[card];
+  }
+
+  /* One material per seed, one card, texture from a file: drop a photographed head at
+     tex/bloom-<seed>.webp and it replaces the placeholder flower card with no other change.
+     Until that file exists the material tints the placeholder with the seed's own colour. */
+  function plantBloomMat(seedId, flowerKind, bloomColor, side) {
+    var key = seedId + (side ? ':s' : ':f');
+    if (PLANT_BLOOM_MATS[key]) return PLANT_BLOOM_MATS[key];
+    var mat = new THREE.MeshBasicMaterial({
+      map: FLOWER[flowerKind], transparent: true, alphaTest: 0.24,
+      side: THREE.DoubleSide, vertexColors: true
+    });
+    mat.userData.tint = bloomColor.clone().multiplyScalar(1.05);
+    mat.color.copy(mat.userData.tint);
+    PLANT_BLOOM_MATS[key] = mat;
+    FLOWERMATS.push(mat);                      /* dims with the light at night, like the beds */
+    function useFile(name, canFallBack) {
+      texTry(name, function (t) {
+        mat.map = t;
+        mat.userData.tint = new THREE.Color(1, 1, 1);   /* a real head carries its own colour */
+        mat.color.setRGB(1, 1, 1);
+        mat.needsUpdate = true;
+      }, function () {
+        if (canFallBack) useFile('bloom-' + seedId, false);
+      });
+    }
+    useFile('bloom-' + seedId + (side ? '-side' : ''), side);
+    return mat;
+  }
+
+  /* one sprig: a stem with its leaves on a single card, base at (x,y,z) */
+  function sprigCard(bucket, size, x, y, z, ry, tilt) {
+    var g = new THREE.PlaneGeometry(size, size);
+    g.translate(0, size * 0.42, 0);
+    bucket.push(setColor(bake(g, M4(x, y, z, tilt, ry, rnd(-0.30, 0.30))), new THREE.Color(1, 1, 1)));
+  }
+
+  /* one leaf: base at (x,y,z), facing ry, tilted `tilt` from vertical, tapered to a tip
+     and curled through its length */
+  function leafCard(bucket, len, wid, x, y, z, ry, tilt, curl) {
+    var g = new THREE.PlaneGeometry(wid, len, 1, 4);
     g.translate(0, len / 2, 0);
-    var geo = bake(g, M4(x, y, z, rx, ry, 0));
-    return setColor(geo, col);
+    var pos = g.attributes.position;
+    for (var i = 0; i < pos.count; i++) {
+      var f = clamp(pos.getY(i) / len, 0, 1);
+      var shape = Math.sin(Math.PI * Math.pow(f, 0.62));
+      pos.setX(i, pos.getX(i) * Math.max(0.10, shape));
+      pos.setZ(i, curl * Math.sin(Math.PI * f));
+    }
+    g.computeVertexNormals();
+    bucket.push(setColor(bake(g, M4(x, y, z, tilt, ry, 0)), new THREE.Color(1.18, 1.20, 1.14)));
+  }
+
+  function bloomCard(bucket, size, x, y, z, tint, n, baseYaw) {
+    for (var k = 0; k < n; k++) {
+      var g = new THREE.PlaneGeometry(size, size);
+      bucket.push(setColor(bake(g, M4(x, y, z, -0.30 + k * 0.16, (baseYaw || 0) + k * 1.05 + rnd(0, 0.20), 0)), tint));
+    }
   }
 
   function buildPlant(seed, stage) {
-    var geos = [];
-    var leafC = new THREE.Color(seed.leaf);
-    var leafC2 = leafC.clone().multiplyScalar(1.25);
+    var grp = new THREE.Group();
+    var stemGeos = [];
+    var leafGeos = [];
+    var bloomGeos = [], bloomSide = [];
     var bloomC = new THREE.Color(seed.bloom);
-    var stemC = new THREE.Color('#5c6f3a');
+    var stemC = new THREE.Color('#4d5f34');
     var H = seed.h * [0.06, 0.22, 0.5, 0.78, 1.0][stage];
     var t = seed.type;
+    var card = seed.card || 'green';
+    var flowerKind = seed.flower || 'blossom';
+    var tint = new THREE.Color(1, 1, 1);
 
     if (stage === 0) {
-      var mound = new THREE.SphereGeometry(0.11, 8, 6);
-      geos.push(setColor(bake(mound, M4(0, 0.04, 0, 0, 0, 0, 1, 0.55, 1)), new THREE.Color('#6b543c')));
-      var tip = new THREE.SphereGeometry(0.035, 6, 5);
-      geos.push(setColor(bake(tip, M4(0, 0.11, 0, 0, 0, 0)), new THREE.Color('#8a6a4a')));
-      return mergeAll(geos);
+      stemGeos.push(setColor(bake(new THREE.SphereGeometry(0.10, 8, 6), M4(0, 0.03, 0, 0, 0, 0, 1, 0.5, 1)), new THREE.Color('#6b543c')));
+      stemGeos.push(setColor(bake(new THREE.SphereGeometry(0.028, 6, 5), M4(0, 0.09, 0, 0, 0, 0)), new THREE.Color('#8a6a4a')));
+      var m0 = new THREE.Mesh(mergeAll(stemGeos), plantMat);
+      m0.castShadow = true; m0.receiveShadow = true;
+      grp.add(m0);
+      return grp;
     }
 
     var stems = t === 'bush' ? 4 : (t === 'spread' ? 5 : (t === 'climber' ? 3 : 1));
-    var i, a, rr;
-    for (i = 0; i < stems; i++) {
-      a = (i / stems) * TAU + rnd(-0.3, 0.3);
-      rr = t === 'spread' ? rnd(0.10, 0.30) : rnd(0.03, 0.12);
-      var lean = t === 'spread' ? 1.1 : (t === 'tall' ? 0.05 : rnd(0.06, 0.30));
-      var sh = H * (t === 'tall' ? 1 : rnd(0.8, 1.1));
-      var sx = Math.cos(a) * rr, sz = Math.sin(a) * rr;
-      var cyl = new THREE.CylinderGeometry(0.007, 0.013, sh, 5, 1);
-      cyl.translate(0, sh / 2, 0);
-      geos.push(setColor(bake(cyl, M4(sx, 0, sz, Math.cos(a + 1.57) * lean, 0, Math.sin(a + 1.57) * lean)), stemC));
-      // leaves along the stem
-      var lv = t === 'tall' ? 6 : 3;
-      for (var k = 0; k < lv; k++) {
-        var hy = sh * (0.25 + 0.62 * (k / Math.max(1, lv - 1)));
-        var la = a + k * 1.9;
-        var ll = (t === 'tall' ? 0.30 : 0.17) * (0.6 + 0.7 * (k / lv)) * (stage / 4 + 0.35);
-        var lx = sx + Math.cos(la) * 0.05, lz = sz + Math.sin(la) * 0.05;
-        geos.push(leafQuad(ll, ll * 0.62, k % 2 ? leafC : leafC2, -1.15, la, lx, hy, lz));
+    var sprigSize = (t === 'tall' ? 0.34 : (t === 'vine' ? 0.28 : (t === 'spread' ? 0.22 : 0.285))) * (0.62 + 0.38 * (stage / 4));
+
+    /* a side shoot off a main stem, carrying its own leaves and a bloom at the tip */
+    function addBranch(bx, bz, by, dirA, blen, tilt) {
+      var dx = Math.cos(dirA), dz = Math.sin(dirA);
+      var ux = dx * Math.sin(tilt), uz = dz * Math.sin(tilt), uy = Math.cos(tilt);
+      var cyl2 = new THREE.CylinderGeometry(0.0035, 0.006, blen, 5, 1);
+      cyl2.translate(0, blen / 2, 0);
+      stemGeos.push(setColor(bake(cyl2, M4(bx, by, bz, Math.cos(dirA + 1.57) * tilt, 0, Math.sin(dirA + 1.57) * tilt)), stemC));
+      for (var q = 1; q <= 3; q++) {
+        var tt = q / 3.3;
+        var bx2 = bx + ux * blen * tt, by2 = by + uy * blen * tt, bz2 = bz + uz * blen * tt;
+        sprigCard(leafGeos, sprigSize * rnd(0.82, 1.0), bx2, by2, bz2, dirA + q * 2.0, -0.85);
+        sprigCard(leafGeos, sprigSize * rnd(0.78, 0.96), bx2, by2, bz2, dirA + q * 2.0 + 1.05, -0.92);
+      }
+      if (stage >= 3) {
+        var hy2 = rnd(-0.7, 0.7);
+        bloomCard(bloomGeos, 0.135 * (stage >= 4 ? 1 : 0.6),
+          bx + ux * blen, by + uy * blen, bz + uz * blen, tint, 1, hy2);
+        bloomCard(bloomSide, 0.115 * (stage >= 4 ? 1 : 0.6),
+          bx + ux * blen - 0.012, by + uy * blen, bz + uz * blen - 0.012, tint, 1, hy2 + 1.05);
       }
     }
 
-    if (stage >= 3) {
-      var buds = stage >= 4 ? 1 : 0.55;
-      if (t === 'tall') {
-        var head = new THREE.CylinderGeometry(0.16 * buds, 0.16 * buds, 0.06, 12);
-        head.rotateX(Math.PI / 2);
-        geos.push(setColor(bake(head, M4(0, H, 0)), bloomC));
-        for (var p = 0; p < 12; p++) {
-          var pa = (p / 12) * TAU;
-          var petal = new THREE.PlaneGeometry(0.12 * buds, 0.05);
-          petal.translate(0.15 * buds, 0, 0);
-          geos.push(setColor(bake(petal, M4(0, H, 0, 0, 0, pa)), bloomC.clone().multiplyScalar(1.15)));
+    var i, a, rr;
+    for (i = 0; i < stems; i++) {
+      a = (i / stems) * TAU + rnd(-0.35, 0.35);
+      rr = t === 'spread' ? rnd(0.10, 0.26) : rnd(0.02, 0.09);
+      var lean = t === 'spread' ? 0.95 : (t === 'tall' ? 0.04 : rnd(0.10, 0.28));
+      var sh = H * (t === 'tall' ? 1 : rnd(0.72, 1.06));
+      var sx = Math.cos(a) * rr, sz = Math.sin(a) * rr;
+      var cyl = new THREE.CylinderGeometry(0.006, 0.011, sh, 6, 1);
+      cyl.translate(0, sh / 2, 0);
+      stemGeos.push(setColor(bake(cyl, M4(sx, 0, sz, Math.cos(a + 1.57) * lean, 0, Math.sin(a + 1.57) * lean)), stemC));
+      /* leaves attached up the stem, each facing its own way and drooping outward */
+      var lv = t === 'tall' ? 8 : (t === 'vine' ? 7 : 7);
+      for (var k = 0; k < lv; k++) {
+        var f = lv > 1 ? k / (lv - 1) : 0;
+        var hy = sh * (0.16 + 0.68 * f);
+        var la = a + k * 2.1 + 0.6;
+        var lr = 0.014;
+        var sc2 = (0.74 + 0.52 * f) * rnd(0.88, 1.12);
+        var lx2 = sx + Math.cos(la) * lr, lz2 = sz + Math.sin(la) * lr;
+        sprigCard(leafGeos, sprigSize * sc2, lx2, hy, lz2, la, -0.86 - 0.10 * f);
+        sprigCard(leafGeos, sprigSize * sc2 * rnd(0.86, 1.02), lx2, hy - sh * 0.02, lz2, la + 1.05, -0.92 - 0.10 * f);
+      }
+      /* a rose is a branching bush, not a pole: two shoots with their own blooms */
+      if (t === 'bush' || t === 'climber') {
+        addBranch(sx, sz, sh * 0.44, a + 0.9, sh * 0.34, 0.85);
+        addBranch(sx, sz, sh * 0.68, a + Math.PI - 0.7, sh * 0.30, 0.80);
+      }
+      /* blooms: a card, not a sphere */
+      if (stage >= 3) {
+        var buds = stage >= 4 ? 1 : 0.6;
+        if (t === 'tall') {
+          bloomCard(bloomGeos, 0.22 * buds, sx, sh + 0.03, sz, tint, 2);
+        } else {
+          var nb = t === 'spread' ? 3 : 2;
+          for (var b = 0; b < nb; b++) {
+            var ba = a + b * 2.4;
+            var br2 = t === 'spread' ? rnd(0.06, 0.13) : 0.05;
+            var by = sh * (0.84 + 0.11 * b);
+            var hy3 = rnd(-0.7, 0.7);
+            bloomCard(bloomGeos, (t === 'vine' ? 0.085 : 0.135) * buds, sx + Math.cos(ba) * br2, by, sz + Math.sin(ba) * br2, tint, 1, hy3);
+            bloomCard(bloomSide, (t === 'vine' ? 0.072 : 0.115) * buds, sx + Math.cos(ba) * br2 - 0.01, by, sz + Math.sin(ba) * br2 - 0.01, tint, 1, hy3 + 1.05);
+          }
         }
-      } else {
-        var n = t === 'spread' ? 6 : 9;
-        for (var b = 0; b < n; b++) {
-          var ba = (b / n) * TAU + rnd(0, 0.5);
-          var br = t === 'spread' ? rnd(0.12, 0.3) : rnd(0.05, 0.16);
-          var by = H * rnd(0.55, 1.0);
-          var bs = (t === 'climber' ? 0.028 : 0.038) * buds;
-          var bg = new THREE.SphereGeometry(bs, 7, 6);
-          geos.push(setColor(bake(bg, M4(Math.cos(ba) * br, by, Math.sin(ba) * br)), bloomC));
+      }
+      /* tomato fruit: real spheres, because fruit is round */
+      if (t === 'vine' && stage >= 3) {
+        for (var fr = 0; fr < 3; fr++) {
+          var fa = a + fr * 2.2, frr = 0.045;
+          stemGeos.push(setColor(bake(new THREE.SphereGeometry(0.026, 8, 6),
+            M4(sx + Math.cos(fa) * frr, sh * (0.55 + 0.12 * fr), sz + Math.sin(fa) * frr)), new THREE.Color('#bf3b2c')));
         }
       }
     }
-    return mergeAll(geos);
+
+    var stemMesh = new THREE.Mesh(mergeAll(stemGeos), plantMat);
+    stemMesh.castShadow = true; stemMesh.receiveShadow = true;
+    grp.add(stemMesh);
+    if (leafGeos.length) {
+      var lm = new THREE.Mesh(mergeAll(leafGeos), plantSprigMat(seed.id));
+      lm.castShadow = true; lm.receiveShadow = true;
+      grp.add(lm);
+    }
+    if (bloomGeos.length) {
+      var bm = new THREE.Mesh(mergeAll(bloomGeos), plantBloomMat(seed.id, flowerKind, bloomC, false));
+      bm.receiveShadow = true;
+      grp.add(bm);
+    }
+    if (bloomSide.length) {
+      var bs = new THREE.Mesh(mergeAll(bloomSide), plantBloomMat(seed.id, flowerKind, bloomC, true));
+      bs.receiveShadow = true;
+      grp.add(bs);
+    }
+    return grp;
   }
 
   var plantMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -2354,14 +2606,12 @@ function bootBahga() {
     var st = stageOf(growth);
     if (p.plant && p.plant.userData.stage === st && p.plant.userData.seed === seed.id) return;
     if (p.plant) scene.remove(p.plant);
-    var geo = buildPlant(seed, st);
-    var mesh = new THREE.Mesh(geo, plantMat);
-    mesh.position.set(p.x, p.y + 0.03, p.z);
-    mesh.rotation.y = (p.id.charCodeAt(1) * 1.7) % TAU;
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    mesh.userData.stage = st; mesh.userData.seed = seed.id;
-    scene.add(mesh);
-    p.plant = mesh;
+    var obj = buildPlant(seed, st);
+    obj.position.set(p.x, p.y + 0.03, p.z);
+    obj.rotation.y = (p.id.charCodeAt(1) * 1.7) % TAU;
+    obj.userData.stage = st; obj.userData.seed = seed.id;
+    scene.add(obj);
+    p.plant = obj;
   }
 
   function plotRecord(id) {
@@ -2372,6 +2622,59 @@ function bootBahga() {
   function applyPlotLook(p) {
     var rec = store.d.plots[p.id] || {};
     p.mesh.material = rec.dug ? p.matDug : p.matEmpty;
+  }
+
+  /* ================================================================ plant anywhere */
+  function digSpots() { if (!store.d.digs) store.d.digs = []; return store.d.digs; }
+
+  function openGround(x, z) {
+    if (Math.hypot(x, z) > 30) return false;
+    if (pondDepth(x, z) > 0.02) return false;
+    if (pathDist(x, z) < 0.85) return false;
+    if (blockedAt(x, z)) return false;
+    for (var i = 0; i < plots.length; i++) {
+      if (Math.hypot(x - plots[i].x, z - plots[i].z) < 1.05) return false;
+    }
+    return true;
+  }
+
+  /* a patch a step in front of her, if the ground there is free */
+  function openSpot() {
+    if (digSpots().length >= DIG_MAX) return null;
+    var sx = -Math.sin(view.yaw), sz = -Math.cos(view.yaw);
+    var tries = [1.25, 1.05, 0.85];
+    for (var i = 0; i < tries.length; i++) {
+      var x = view.x + sx * tries[i], z = view.z + sz * tries[i];
+      if (openGround(x, z)) return { x: x, z: z };
+    }
+    return null;
+  }
+
+  function makeDigPlot(x, z, id) {
+    if (!DIG_GEO) {
+      /* a flat turned patch, the same idea as a bed but small: a dome caught the bump map
+         at a grazing angle and went almost black */
+      var dg = new THREE.CircleGeometry(0.46, 18);
+      dg.rotateX(-Math.PI / 2);
+      var dcol = new Float32Array(dg.attributes.position.count * 3);
+      for (var dv = 0; dv < dcol.length / 3; dv++) {
+        var kk2 = 0.72 + 0.28 * Math.cos(Math.min(1, dv / (dcol.length / 3)) * 1.2);
+        dcol[dv * 3] = kk2; dcol[dv * 3 + 1] = kk2; dcol[dv * 3 + 2] = kk2;
+      }
+      dg.setAttribute('color', new THREE.BufferAttribute(dcol, 3));
+      DIG_GEO = dg;
+      DIG_MAT = SOIL_DUG.clone();
+      DIG_MAT.color.setHex(0xe6d3b8);
+      DIG_MAT.bumpScale = 0.16;
+    }
+    var m = new THREE.Mesh(DIG_GEO, DIG_MAT);
+    m.position.set(x, surface(x, z) + 0.052, z);
+    m.rotation.y = (id.length * 1.7) % TAU;
+    m.receiveShadow = true;
+    scene.add(m);
+    var p = { id: id, x: x, z: z, y: surface(x, z) + 0.02, mesh: m, matDug: SOIL_DUG, matEmpty: SOIL_EMPTY, plant: null, dig: true };
+    plots.push(p);
+    return p;
   }
 
   function tickGrowth() {
@@ -2473,7 +2776,7 @@ function bootBahga() {
     if (activePlot && rec && rec.dug && !rec.seed) note.textContent = 'الأرض محفورة، اختاري بذرة وهتنزل فيها.';
     else if (activePlot && rec && rec.seed) note.textContent = 'في نبتة هنا بالفعل. روحي لأرض فاضية تانية.';
     else if (activePlot) note.textContent = 'احفري الأرض الأول (زرار احفري تحت).';
-    else note.textContent = 'قربي من أرض فاضية في الحديقة، وبعدين اختاري بذرة.';
+    else note.textContent = 'روحي لأي حتة فاضية في الحديقة، احفري، وبعدين اختاري بذرة.';
   }
 
   function pickSeed(seed) {
@@ -2521,10 +2824,24 @@ function bootBahga() {
     }
     activePlot = best;
     if (!best) {
-      promptEl.classList.remove('on'); reticle.classList.remove('on');
-      plotRing.material.opacity = 0;
+      /* nothing at hand: open ground is plantable, so offer a fresh patch in front of her */
+      var spot = openSpot();
+      digSpot = spot;
+      if (!spot) {
+        promptEl.classList.remove('on'); reticle.classList.remove('on');
+        plotRing.material.opacity = 0;
+        return;
+      }
+      reticle.classList.add('on');
+      plotRing.position.set(spot.x, surface(spot.x, spot.z) + 0.045, spot.z);
+      plotRing.material.opacity = 0.45 + 0.2 * Math.sin(uTime.value * 3);
+      promptEl.textContent = 'احفري هنا';
+      promptEl.classList.add('on');
+      promptEl.dataset.act = 'digNew';
+      if (force) updateSeedNote();
       return;
     }
+    digSpot = null;
     reticle.classList.add('on');
     plotRing.position.set(best.x, best.y + 0.05, best.z);
     plotRing.material.opacity = 0.55 + 0.25 * Math.sin(uTime.value * 3);
@@ -2546,6 +2863,20 @@ function bootBahga() {
 
   promptEl.addEventListener('click', function () {
     var act = promptEl.dataset.act;
+    if (act === 'digNew') {
+      var spot = digSpot || openSpot();
+      if (!spot) return;
+      var np = makeDigPlot(spot.x, spot.z, 'd' + Date.now().toString(36));
+      var rec0 = plotRecord(np.id);
+      rec0.dug = true;
+      digSpots().push({ id: np.id, x: np.x, z: np.z });
+      store.save();
+      playDig(np);
+      applyPlotLook(np);
+      setTimeout(function () { updatePrompt(true); }, 1300);
+      setTimeout(function () { openSeeds(); }, 1800);
+      return;
+    }
     if (!activePlot) return;
     var rec = plotRecord(activePlot.id);
     if (act === 'dig') {
@@ -2642,6 +2973,11 @@ function bootBahga() {
 
   /* restore saved garden */
   (function restore() {
+    var digs = digSpots();
+    for (var q = 0; q < digs.length; q++) {
+      if (!digs[q] || typeof digs[q].x !== 'number') continue;
+      makeDigPlot(digs[q].x, digs[q].z, digs[q].id);
+    }
     for (var i = 0; i < plots.length; i++) applyPlotLook(plots[i]);
     for (var k = 0; k < plots.length; k++) refreshPlant(plots[k]);
     plantCollidersRefresh();
@@ -2660,9 +2996,11 @@ function bootBahga() {
   var DRAG_MAX = 58;
   var stickEl = $('#stick'), knobEl = $('#knob');
 
+  var tapStart = { x: 0, y: 0, t: 0, moved: 0 };
   function onDown(e) {
     if (dragId !== null) return;
     dragId = e.pointerId;
+    tapStart.x = e.clientX; tapStart.y = e.clientY; tapStart.t = Date.now(); tapStart.moved = 0;
     lookLast.x = e.clientX; lookLast.y = e.clientY;
     dragOrigin.x = e.clientX; dragOrigin.y = e.clientY;
     dragVec.x = 0; dragVec.y = 0;
@@ -2672,6 +3010,7 @@ function bootBahga() {
     if (e.pointerId !== dragId) return;
     var ddx = e.clientX - lookLast.x, ddy = e.clientY - lookLast.y;
     lookLast.x = e.clientX; lookLast.y = e.clientY;
+    tapStart.moved += Math.abs(ddx) + Math.abs(ddy);
     if (Math.abs(ddx) + Math.abs(ddy) < 1.2) return;
     view.yaw -= ddx * 0.0092;                                  /* sweep turns her */
     view.pitch = clamp(view.pitch - ddy * 0.0022, -0.55, 0.45);
@@ -2682,13 +3021,99 @@ function bootBahga() {
   }
   function onUp(e) {
     if (e.pointerId !== dragId) return;
+    var wasTap = tapStart.moved < 10 && (Date.now() - tapStart.t) < 420;
     dragId = null; dragVec.x = 0; dragVec.y = 0;
+    if (wasTap) handleTap(e.clientX, e.clientY);
   }
   canvas.addEventListener('pointerdown', onDown, { passive: true });
   window.addEventListener('pointermove', onMove, { passive: true });
   window.addEventListener('pointerup', onUp, { passive: true });
   window.addEventListener('pointercancel', onUp, { passive: true });
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  /* ================================================================ touch a plant or a tree */
+  var sayEl = null, sayTimer = null;
+  function say(text, ms) {
+    if (!sayEl) sayEl = $('#say');
+    if (!sayEl) return;
+    sayEl.textContent = text;
+    sayEl.classList.add('on');
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(function () { sayEl.classList.remove('on'); }, ms || 3400);
+  }
+
+  var TREE_LINES = [
+    'شجرة ظل، قاعدة هنا من زمان',
+    'شجرة كبيرة، تحتها أحلى قعدة',
+    'الشجرة دي بتسمعك من غير ما تتكلم'
+  ];
+
+  function seedOf(id) {
+    for (var k = 0; k < SEEDS.length; k++) if (SEEDS[k].id === id) return SEEDS[k];
+    return null;
+  }
+
+  /* which planted thing is under her finger: a sphere test per plant and per tree, so the
+     tap costs nothing to draw and cannot miss a merged tree mesh */
+  function tapTarget(clientX, clientY) {
+    var r = canvas.getBoundingClientRect();
+    var nx = ((clientX - r.left) / r.width) * 2 - 1;
+    var ny = -((clientY - r.top) / r.height) * 2 + 1;
+    var ray = new THREE.Raycaster();
+    ray.setFromCamera({ x: nx, y: ny }, camera);
+    var o = ray.ray.origin, d = ray.ray.direction;
+    var best = null, bestT = 1e9, v = new THREE.Vector3();
+    function test(cx, cy, cz, rad, kind, ref) {
+      v.set(cx, cy, cz).sub(o);
+      var tca = v.dot(d);
+      if (tca < 0) return;
+      var dd = v.lengthSq() - tca * tca, r2 = rad * rad;
+      if (dd > r2) return;
+      var t0 = tca - Math.sqrt(r2 - dd);
+      if (t0 < bestT) { bestT = t0; best = { kind: kind, ref: ref }; }
+    }
+    for (var i = 0; i < plots.length; i++) {
+      var p = plots[i], rec = store.d.plots[p.id];
+      if (!rec || !rec.seed) continue;
+      var sd = seedOf(rec.seed);
+      var hh = sd ? sd.h * 0.62 : 0.4;
+      test(p.x, p.y + hh * 0.9, p.z, Math.max(0.32, hh * 0.8), 'plant', p);
+    }
+    for (var t = 0; t < trees.length; t++) {
+      var tr = trees[t];
+      test(tr.x, surface(tr.x, tr.z) + 1.7, tr.z, Math.max(1.15, (tr.cr || tr.r) * 1.15), 'tree', tr);
+    }
+    return best;
+  }
+
+  /* one short line: her water state, in her words, no paragraph */
+  function plantLine(p) {
+    var rec = store.d.plots[p.id];
+    var sd = seedOf(rec.seed);
+    var name = sd ? sd.name : 'النبتة';
+    var st = stageOf(growthNow(rec));
+    var thirsty = (Date.now() - (rec.wateredAt || 0)) > 6 * 3600000 && st < 4;
+    var near = Math.hypot(view.x - p.x, view.z - p.z) < 2.4;
+    if (thirsty) return near ? name + ' عطشانة' : name + ' عطشانة، قرّبي منها';
+    if (st >= 4) return name + ' مزهرة ومبسوطة';
+    return name + ' تمام';
+  }
+
+  function handleTap(clientX, clientY) {
+    if (digBusy) return;
+    var hit = tapTarget(clientX, clientY);
+    if (!hit) return;
+    if (hit.kind === 'plant') {
+      say(plantLine(hit.ref), 3400);
+      /* the answer ends at the action she already has: the prompt offers the same watering */
+      if (Math.hypot(view.x - hit.ref.x, view.z - hit.ref.z) < 2.4) {
+        activePlot = hit.ref;
+        updatePrompt(true);
+      }
+    } else {
+      say(TREE_LINES[Math.abs(trees.indexOf(hit.ref)) % TREE_LINES.length], 3400);
+    }
+  }
 
   window.addEventListener('keydown', function (e) { keys[e.key.toLowerCase()] = true; });
   window.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; });
@@ -2825,7 +3250,13 @@ function bootBahga() {
     moonSprite.position.copy(md).multiplyScalar(150);
     moonSprite.material.opacity = clamp((1 - s.dayUp) * 0.95, 0, 1);
     stars.material.opacity = clamp((1 - s.dayUp) * 1.15 - 0.12, 0, 1);
-    for (var fm = 0; fm < FLOWERMATS.length; fm++) FLOWERMATS[fm].color.setScalar(0.55 + 0.45 * s.dayUp);
+    for (var fm = 0; fm < FLOWERMATS.length; fm++) {
+      var FMm = FLOWERMATS[fm], FMk = 0.55 + 0.45 * s.dayUp, FMt = FMm.userData && FMm.userData.tint;
+      if (FMt) FMm.color.setRGB(FMt.r * FMk, FMt.g * FMk, FMt.b * FMk);
+      else FMm.color.setScalar(FMk);
+    }
+    /* the sand is a daylight photograph: without this it stays day-bright at 1am and reads as a white ribbon */
+    if (PATH_MAT) PATH_MAT.color.setScalar(0.40 + 0.60 * s.dayUp);
     /* photographic foliage was shot in daylight, so the fill light alone makes it glow at
        night; pull it down with the light instead of letting it sit on top of the scene */
     var folN = 0.55 + 0.45 * s.dayUp;

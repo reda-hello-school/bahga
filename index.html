@@ -112,6 +112,11 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('cont
     background:rgba(255,255,255,.75);box-shadow:0 3px 10px rgba(0,0,0,.22)}
 
   /* ---------- hint ---------- */
+  #say{position:fixed;left:50%;transform:translate(-50%,10px);bottom:calc(var(--pad-bottom) + 214px);z-index:12;
+    max-width:80vw;padding:9px 16px;border-radius:16px;background:rgba(16,22,18,.74);color:#f6f8f2;
+    font-size:13.5px;font-weight:600;text-align:center;line-height:1.4;opacity:0;pointer-events:none;
+    transition:opacity .22s,transform .22s;box-shadow:0 8px 22px rgba(0,0,0,.28)}
+  #say.on{opacity:1;transform:translate(-50%,0)}
   #hint{position:fixed;left:0;right:0;top:calc(var(--pad-top) + 248px);text-align:center;font-size:11.5px;
     z-index:5;transition:opacity 1s;pointer-events:none}
   #hint span{display:inline-block;padding:5px 12px;border-radius:999px;background:rgba(12,20,34,.42);
@@ -212,6 +217,7 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('cont
 </button>
 
 <div id="stick"><div id="knob"></div></div>
+<div id="say"></div>
 <div id="hint"><span>اتمشي وروق مزاجك</span></div>
 
 <div id="gate">
@@ -253,7 +259,7 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('cont
   <div class="sheetNote" id="seedNote">قربي من أرض فاضية في الحديقة، وبعدين اختاري بذرة.</div>
 </div>
 <div id="err"></div>
-<script defer src="app.js?v=123"></script>
+<script defer src="app.js?v=124"></script>
 <img id="digTool" src="tex/tool-dig.webp" alt="">
 </body>
 </html>
