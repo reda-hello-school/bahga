@@ -1661,6 +1661,11 @@ function bootBahga() {
       for (var j = 0; j < n; j++) {
         var x = spots[i][0] + rnd(-0.7, 0.7), z = spots[i][1] + rnd(-0.7, 0.7);
         if (pathDist(x, z) < 1.35 || pondDepth(x, z) > 0.04 || nearBed(x, z, 0.7)) continue;
+        var nearPot = false;
+        for (var pq = 0; pq < POT_POS.length; pq++) {
+          if (Math.hypot(x - POT_POS[pq][0], z - POT_POS[pq][1]) < 1.45) { nearPot = true; break; }
+        }
+        if (nearPot) continue;                       /* never stand the player inside a cut-out */
         var y = surface(x, z);
         var h = rnd(0.55, 0.95);
         var w = h * rnd(0.85, 1.1);
@@ -2217,7 +2222,7 @@ function bootBahga() {
     /* ---- flower borders: a short run of flower cards hugging the edge of the walkway */
     var dTex = new THREE.TextureLoader().load(tx('flower-daisy'));
     dTex.colorSpace = THREE.SRGBColorSpace;
-    var borderGeos = [];
+    var borderGeos = [], borderStems = [];
     var BT = [0.10, 0.20, 0.34, 0.40, 0.50, 0.60, 0.68, 0.80];
     for (var bi2 = 0; bi2 < BT.length; bi2++) {
       var bside2 = bi2 % 2 === 0 ? 1 : -1;
@@ -2235,8 +2240,14 @@ function bootBahga() {
         if (nearBed(fx, fz, 0.35)) continue;
         if (Math.hypot(fx - POND.x, fz - POND.z) < POND.r + 0.8) continue;
         var fy = surface(fx, fz), fs2 = rr2(0.14, 0.22);
+        /* a real stem: the head sits on it instead of floating over the soil, so a flower
+           standing half a metre from her feet still reads as a plant and not a cut-out */
+        var stemH = rr2(0.10, 0.17);
+        var sg2 = new THREE.CylinderGeometry(0.0055, 0.0100, stemH, 4, 1);
+        sg2.translate(0, stemH / 2, 0);
+        borderStems.push(setColor(bake(sg2, M4(fx, fy - 0.01, fz, rr2(-0.09, 0.09), 0, rr2(-0.09, 0.09))), new THREE.Color('#54703a')));
         var fg = new THREE.PlaneGeometry(fs2, fs2);
-        borderGeos.push(setColor(bake(fg, M4(fx, fy + fs2 * 0.34, fz, rr2(-0.25, 0.25), rr2(0, 6.28), 0)), new THREE.Color(1, 1, 1)));
+        borderGeos.push(setColor(bake(fg, M4(fx, fy + stemH - 0.01, fz, rr2(-0.25, 0.25), rr2(0, 6.28), 0)), new THREE.Color(1, 1, 1)));
         made++; COUNT.flowers++;
       }
       if (made) { COUNT.border++; placed.push([c0.x, c0.z, 0.9]); } else ok = false;
@@ -2244,6 +2255,10 @@ function bootBahga() {
     if (borderGeos.length) {
       var fm5 = new THREE.Mesh(mergeAll(borderGeos), new THREE.MeshBasicMaterial({ map: dTex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true }));
       fm5.receiveShadow = true; scene.add(fm5);
+    }
+    if (borderStems.length) {
+      var sm5 = new THREE.Mesh(mergeAll(borderStems), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+      sm5.castShadow = true; sm5.receiveShadow = true; scene.add(sm5);
     }
 
     /* scene counts stripped for the deploy */
@@ -2668,11 +2683,44 @@ function bootBahga() {
     var tint = new THREE.Color(1, 1, 1);
 
     if (stage === 0) {
-      stemGeos.push(setColor(bake(new THREE.SphereGeometry(0.10, 8, 6), M4(0, 0.03, 0, 0, 0, 0, 1, 0.5, 1)), new THREE.Color('#6b543c')));
-      stemGeos.push(setColor(bake(new THREE.SphereGeometry(0.028, 6, 5), M4(0, 0.09, 0, 0, 0, 0)), new THREE.Color('#8a6a4a')));
+      /* just planted: turned soil with clods, and a green sprout that reads at arm's length.
+         Her eyes have to see a plant the second she taps the seed, not on day five. */
+      stemGeos.push(setColor(bake(new THREE.SphereGeometry(0.115, 10, 7), M4(0, 0.020, 0, 0, 0, 0, 1, 0.36, 1)), new THREE.Color('#6a5138')));
+      for (var c0 = 0; c0 < 6; c0++) {
+        var ca = c0 * 1.05 + rnd(-0.28, 0.28);
+        var cr = rnd(0.050, 0.098);
+        stemGeos.push(setColor(bake(new THREE.SphereGeometry(rnd(0.012, 0.021), 5, 4),
+          M4(Math.cos(ca) * cr, 0.028 + rnd(-0.005, 0.012), Math.sin(ca) * cr, 0, 0, 0)), new THREE.Color('#7d6344')));
+      }
+      var leanA = rnd(0, 6.283), h0 = 0.255;
+      for (var s0 = 0; s0 < 2; s0++) {
+        var ang0 = leanA + s0 * 2.6, lh0 = h0 * (s0 ? 0.86 : 1);
+        var cyl0 = new THREE.CylinderGeometry(0.0045, 0.0090, lh0, 5, 1);
+        cyl0.translate(0, lh0 / 2, 0);
+        stemGeos.push(setColor(bake(cyl0, M4(Math.cos(ang0) * 0.014, 0.026, Math.sin(ang0) * 0.014,
+          Math.cos(ang0 + 1.57) * 0.13, 0, Math.sin(ang0 + 1.57) * 0.13)), stemC));
+      }
+      /* leaves: one upright card for the shoot silhouette, then a fan of smaller ones.
+         Brightened vertex colour so the green still reads against dark soil. */
+      var cSprout = new THREE.Color(1.55, 1.60, 1.46);
+      function sproutCard(sz, lx, ly, lz, ry, tilt) {
+        var sg = new THREE.PlaneGeometry(sz, sz);
+        sg.translate(0, sz * 0.42, 0);
+        leafGeos.push(setColor(bake(sg, M4(lx, ly, lz, tilt, ry, rnd(-0.20, 0.20))), cSprout));
+      }
+      sproutCard(0.285, Math.cos(leanA) * 0.012, 0.062, Math.sin(leanA) * 0.012, leanA, -0.10);
+      for (var l0 = 0; l0 < 4; l0++) {
+        var la = leanA + 0.9 + l0 * 1.57 + rnd(-0.20, 0.20);
+        var ly = 0.050 + 0.022 * (l0 % 2);
+        sproutCard(0.225, Math.cos(la) * 0.018, ly, Math.sin(la) * 0.018, la, -0.95);
+      }
+      sproutCard(0.150, Math.cos(leanA + 2.4) * 0.014, 0.150, Math.sin(leanA + 2.4) * 0.014, leanA + 2.4, -0.50);
       var m0 = new THREE.Mesh(mergeAll(stemGeos), plantMat);
       m0.castShadow = true; m0.receiveShadow = true;
       grp.add(m0);
+      var lm0 = new THREE.Mesh(mergeAll(leafGeos), plantSprigMat(seed.id));
+      lm0.castShadow = true; lm0.receiveShadow = true;
+      grp.add(lm0);
       return grp;
     }
 
@@ -4148,7 +4196,7 @@ function bootBahga() {
   setTimeout(showLine, 1200);
   setTimeout(showLine, 4000);
   window.__lines = function () { var L = activeList(); return { mode: lineMode, len: (L && L.length) || 0, idx: lineIdx, text: ($('#line') || {}).textContent }; };
-  /* debug hook stripped for the deploy */
+  /* debug handles stripped for the deploy */
   if (location.search.indexOf('dbg2') >= 0) {
     var bb = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), new THREE.MeshLambertMaterial({ color: 0xcc2222 }));
     bb.position.set(view.x - 1.6, surface(view.x, view.z) + 2.4, view.z - 6);
